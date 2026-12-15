@@ -147,10 +147,8 @@ range, a money task flags confirmation), never exact wording.
 
 ## Not done yet
 
-- **Verifier is still a keyword hint.** The control loop now exists
-  (`executor/loop.py`) and `reassess` runs against real Gemini on every step of
-  real tasks; the `verifier_report` it receives is a token-overlap hint, not a
-  real check.
+- **Fast advance bypasses `reassess`.** A confident LLM Verifier `success` advances
+  the plan without a planner call (D24); the planner still owns every other decision.
 - **Integration tests cover `decompose` only** — `reassess` is exercised on
   hardware, not in automated tests.
 - **`google-generativeai` is end-of-life** — migrate to `google-genai` (D17).

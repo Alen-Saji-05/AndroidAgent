@@ -141,6 +141,5 @@ Chrome task also ran from a **spoken** command via the companion app.
 - **Wireless port is manual** — the Wireless debugging port changes on every
   toggle; `ADB_SERIAL` must be updated by hand. mDNS (`adb mdns services`) could
   find it automatically.
-- **Verifier is a keyword hint**, not a real check. The real Verifier is a later piece.
 - **On-device app** — this is still the ADB harness (D18). The Kotlin
   AccessibilityService app is the next phase.

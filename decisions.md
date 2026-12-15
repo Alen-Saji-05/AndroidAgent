@@ -474,3 +474,52 @@ device with an authorised ADB connection can reach it.
 never runs by itself. The confirmation gate stays on the PC terminal; the phone
 cannot approve a sensitive step, and voice is never an approval (spoofable by
 another speaker or by audio the app on screen plays).
+
+---
+
+## D24 — Verifier agent: deterministic checks, then a model verdict
+
+**Accepted** · 2026-12-15 · replaces the keyword hint noted in D19/D21
+
+The Verifier is its own package (`verifier/`), pluggable like D9/D17/D21:
+`GroqVerifier` with `HeuristicVerifier` as offline default and fallback. It runs
+deterministic before/after checks first — an unchanged screen is `no_effect` with no
+model call — then asks the model for one of five verdicts.
+
+**It reports; the Planner decides** (D14), with two narrow exceptions:
+
+1. **Fast advance.** An LLM `success` at confidence ≥ 0.8 advances the plan without a
+   planner call. A clear "yes" does not need a second opinion, and it saves the
+   slowest, most quota-limited call (Gemini, D17). Only a model verdict qualifies;
+   the heuristic never shortcuts.
+2. **Grounder "done" needs agreement.** A grounder claiming a subgoal is already met
+   could skip real work; with the LLM verifier, anything but `success` sends the step
+   back to the planner. The heuristic cannot see enough to overrule, so it doesn't.
+
+The model is told to prefer `progress`/`uncertain` over `success`: a false success
+skips work, a false "not yet" costs one step.
+
+---
+
+## D25 — Loop speed: reuse screens, keep perception sequential
+
+**Accepted** · 2026-12-15
+
+Measured on the dev laptop (CPU only): perception ≈ 7s/screen (OCR 5.9s, detector
+1.6s), read **twice** per step. Changes, each measured:
+
+- **Reuse the post-action screen** as the next step's pre-action screen — nothing ran
+  in between. Halves perception per step. Invalidated after a launch or a
+  confirmation prompt.
+- **OCR without the direction classifier** — UI text is upright; identical boxes,
+  ~0.8s saved.
+- **Launch waits for focus** (`dumpsys window`) instead of a fixed 1.8s.
+- **0.4s settle between a step's actions**, full 0.8s before reading the result
+  (shorter there risks reading a half-loaded screen, which costs a whole step).
+
+**Rejected, measured:** downscaling the image for OCR (0.6s saved, lost labels incl. a
+"More places" button); running detector and OCR in parallel (6.8s vs 5.8s — torch and
+onnxruntime contend for the same cores).
+
+The real fix is the accessibility tree (D1): ~1s, no OCR. Perception on CPU now sits
+near its floor (~5.8s).

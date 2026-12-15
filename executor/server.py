@@ -77,6 +77,7 @@ class AgentServer:
             self.state["steps"].append({
                 "step": rec.step, "subgoal": rec.subgoal,
                 "action": rec.action, "update": rec.update,
+                "verdict": rec.verdict,
             })
 
     def _gate(self, subgoal) -> bool:

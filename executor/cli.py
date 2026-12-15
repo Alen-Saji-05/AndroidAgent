@@ -53,6 +53,9 @@ def add_agent_args(ap: argparse.ArgumentParser) -> None:
     ap.add_argument("--grounder", choices=["auto", "llm", "heuristic"], default="auto",
                     help="how to pick actions: 'llm' (Groq), 'heuristic', or 'auto' "
                          "(Groq if GROQ_API_KEY is set, else heuristic)")
+    ap.add_argument("--verifier", choices=["auto", "llm", "heuristic"], default="auto",
+                    help="how to check each step: 'llm' (Groq), 'heuristic', or 'auto' "
+                         "(Groq if GROQ_API_KEY is set, else heuristic)")
     ap.add_argument("-v", "--verbose", action="store_true")
 
 
@@ -125,10 +128,15 @@ def build_loop(args, adb, *, confirm=None, on_step=None):
         grounder = HeuristicGrounder()
     else:
         grounder = default_grounder()
-    print(f"grounder: {type(grounder).__name__}")
+    from verifier import GroqVerifier, HeuristicVerifier, default_verifier
+    choice = getattr(args, "verifier", "auto")
+    verifier = (GroqVerifier() if choice == "llm" else
+                HeuristicVerifier() if choice == "heuristic" else default_verifier())
+    print(f"grounder: {type(grounder).__name__} | verifier: {type(verifier).__name__}")
 
     return AgentLoop(Planner(), executor, perceive, grounder=grounder,
-                     confirm_cb=confirm, max_steps=args.max_steps, on_step=on_step)
+                     confirm_cb=confirm, max_steps=args.max_steps, on_step=on_step,
+                     verifier=verifier)
 
 
 def print_result(result) -> None:
@@ -137,7 +145,7 @@ def print_result(result) -> None:
         print(f"  {r.step:>2}. [{r.subgoal_id}] {r.subgoal}")
         print(f"      action: {r.action or '(none)'}   -> {r.update}")
         if r.note:
-            print(f"      note:   {r.note}")
+            print(f"      verify: {r.note}" if r.verdict else f"      note:   {r.note}")
     print(f"\nended: {result.stopped} | plan: {result.plan.status.value} | steps: {len(result.steps)}")
 
 

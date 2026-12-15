@@ -16,7 +16,7 @@ log = logging.getLogger(__name__)
 
 
 class Executor:
-    def __init__(self, adb: ADBClient, *, settle_seconds: float = 0.8) -> None:
+    def __init__(self, adb: ADBClient, *, settle_seconds: float = 0.4) -> None:
         self.adb = adb
         self.settle_seconds = settle_seconds
 

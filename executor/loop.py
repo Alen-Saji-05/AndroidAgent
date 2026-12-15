@@ -20,11 +20,13 @@ from . import grounding
 from .actions import Action, KEY_ENTER, KeyPress, LaunchApp, Wait
 from .executor import Executor
 from .grounder import Grounder, HeuristicGrounder
+from verifier.schema import Verdict
 
 if TYPE_CHECKING:
     from perception.schema import ScreenState
     from planner import Planner
     from planner.schema import Plan, Subgoal
+    from verifier import Verifier
 
 log = logging.getLogger(__name__)
 
@@ -47,6 +49,7 @@ class StepRecord:
     action: Optional[str]
     update: str
     note: str = ""
+    verdict: str = ""     # Verifier verdict for this step, if one ran
 
 
 @dataclass
@@ -67,6 +70,7 @@ class AgentLoop:
         confirm_cb: ConfirmCb = deny,
         max_steps: int = 25,
         on_step: Optional[OnStep] = None,
+        verifier: Optional["Verifier"] = None,
     ) -> None:
         self.planner = planner
         self.executor = executor
@@ -75,9 +79,16 @@ class AgentLoop:
         self.max_steps = max_steps
         self.on_step = on_step        # progress hook (e.g. the companion-app server)
         self.grounder = grounder or HeuristicGrounder()
+        if verifier is None:
+            from verifier import HeuristicVerifier
+            verifier = HeuristicVerifier()
+        self.verifier = verifier
         self._packages: Optional[list[str]] = None  # cached installed packages
         self._last_action = ""
         self._launched: set[str] = set()  # subgoal ids we've already launched for
+        # The screen read after the last action, still valid if nothing has run
+        # since. Reusing it skips one full perception (~7s on CPU) per step.
+        self._screen: Optional["ScreenState"] = None
 
     def _wake_device(self) -> None:
         """Turn the screen on before starting.
@@ -100,6 +111,35 @@ class AgentLoop:
                 log.warning("could not list packages: %s", e)
                 self._packages = []
         return self._packages
+
+    # Verifier "success" at or above this confidence advances without asking
+    # the planner (saves an LLM call). Only a model verdict qualifies (D24).
+    FAST_ADVANCE_CONFIDENCE = 0.8
+
+    def _wait_for_app(self, package: str, timeout: float = 4.0) -> None:
+        """After a launch, poll until the app is in the foreground (or give up).
+
+        Replaces a fixed 1.8s sleep: returns as soon as the window has focus,
+        and waits longer only when the app is genuinely slow to start. If the
+        focus cannot be read (fake ADB, odd ROM), returns at once.
+        """
+        import time
+        deadline = time.monotonic() + timeout
+        while True:
+            try:
+                out = self.executor.adb.shell("dumpsys", "window", "displays")
+            except Exception:
+                return
+            focus = [ln for ln in out.splitlines() if "mCurrentFocus" in ln]
+            if not focus:
+                return                    # cannot tell; don't wait blind
+            if package in focus[0]:
+                time.sleep(0.5)           # first frame drawn; let content settle
+                return
+            if time.monotonic() >= deadline:
+                log.info("%s not in foreground after %.0fs; continuing", package, timeout)
+                return
+            time.sleep(0.3)
 
     def run(self, goal: str) -> RunResult:
         from planner.schema import PlanStatus
@@ -126,6 +166,7 @@ class AgentLoop:
 
             # --- confirmation gate: must clear BEFORE any action -------------
             if self.planner.needs_user_confirmation(plan):
+                self._screen = None   # the user may take a while; re-read after
                 if self.confirm_cb(active):
                     self.planner.confirm(plan)
                     log.info("user confirmed sensitive subgoal %s", active.id)
@@ -142,8 +183,9 @@ class AgentLoop:
             launch = grounding.resolve_launch(active.description, self._installed_packages())
             if launch is not None and active.id not in self._launched:
                 self._launched.add(active.id)
+                self._screen = None
                 self.executor.execute(launch)
-                self.executor.execute(Wait(1.8))   # let the app finish loading
+                self._wait_for_app(launch.package)
                 # Issuing the launch intent IS completing "open the app" — advance
                 # directly rather than let a conservative planner keep retrying.
                 self.planner.advance(plan, reason="app launched")
@@ -152,14 +194,29 @@ class AgentLoop:
                                                 launch.describe(), "advance", "app launched"))
                 continue
 
-            screen = self.perceive()
+            screen = self._screen if self._screen is not None else self.perceive()
+            self._screen = None
             ground = self.grounder.ground(active, screen, last_action=self._last_action)
 
             if ground.done:
-                # The grounder judged the subgoal already satisfied — advance.
-                self.planner.advance(plan, reason=ground.reason)
+                # The grounder thinks the subgoal is already satisfied. Have the
+                # Verifier confirm before skipping it: a model verifier saying
+                # anything but "success" sends it back to the planner instead.
+                # (The heuristic cannot see enough to overrule the grounder.)
+                check = self.verifier.check(active, screen)
+                if check.verdict is Verdict.SUCCESS or check.source == "heuristic":
+                    self._screen = screen     # nothing ran; still current
+                    self.planner.advance(plan, reason=ground.reason)
+                    result.steps.append(StepRecord(
+                        step, active.id, active.description, None, "advance",
+                        ground.reason or "grounder: done", check.verdict.value))
+                    continue
+                note = f"grounder claimed done; verifier: {check.summary()}"
+                update = self.planner.reassess(plan, screen, last_action="(none)",
+                                                verifier_report=note)
                 result.steps.append(StepRecord(step, active.id, active.description,
-                                                None, "advance", ground.reason or "grounder: done"))
+                                                None, update.kind.value, note,
+                                                check.verdict.value))
                 continue
 
             if not ground.actions:
@@ -172,26 +229,42 @@ class AgentLoop:
                 continue
 
             # --- execute the grounded action(s) -----------------------------
-            before_sig = _screen_signature(screen)
             for a in ground.actions:
                 self.executor.execute(a)
+            # Between actions of one step the executor settles briefly (0.4s);
+            # before reading the result, give the UI the full 0.8s to land.
+            self.executor.execute(Wait(0.4))
             performed = "; ".join(a.describe() for a in ground.actions)
             self._last_action = performed
 
             # --- perceive again + verify via the planner --------------------
             new_screen = self.perceive()
-            report = _verify_report(active, new_screen)
+            report = self.verifier.verify(active, performed, screen, new_screen)
+            self._screen = new_screen     # next step starts from this screen
+            from planner.schema import UpdateKind
+            if (report.verdict is Verdict.SUCCESS and report.source == "llm"
+                    and report.confidence >= self.FAST_ADVANCE_CONFIDENCE):
+                # Verifier is sure the subgoal is met: advance without an LLM
+                # planner round-trip (D24). The planner still decides revisions,
+                # retries and blocks; this only shortcuts the clear "yes".
+                self.planner.advance(plan, reason=f"verifier: {report.reason}")
+                result.steps.append(StepRecord(step, active.id, active.description,
+                                                performed, "advance", report.summary(),
+                                                report.verdict.value))
+                continue
             update = self.planner.reassess(plan, new_screen, last_action=performed,
-                                            verifier_report=report)
+                                            verifier_report=report.summary())
             # A changing screen means the action did something — that is progress
             # through a multi-step subgoal, not being stuck. Don't let the retry
             # counter accumulate toward "blocked" while the screen keeps moving.
-            from planner.schema import UpdateKind
-            if (update.kind is UpdateKind.RETRY and plan.active is active
-                    and _screen_signature(new_screen) != before_sig):
+            moved = report.verdict.moved or (
+                report.verdict is Verdict.UNCERTAIN
+                and report.observation is not None and report.observation.changed)
+            if update.kind is UpdateKind.RETRY and plan.active is active and moved:
                 active.attempts = 0
             result.steps.append(StepRecord(step, active.id, active.description,
-                                            performed, update.kind.value, report))
+                                            performed, update.kind.value, report.summary(),
+                                            report.verdict.value))
         else:
             result.stopped = "max_steps"
 
@@ -219,28 +292,3 @@ class _NotifyingList(list):
 def _is_tap(action: Action) -> bool:
     from .actions import Tap
     return isinstance(action, Tap)
-
-
-def _verify_report(subgoal: "Subgoal", screen: "ScreenState") -> str:
-    """Cheap post-action signal for the planner: does the success_hint show up?
-
-    Not a real verifier — just a hint fed into reassess so the model/stub has
-    something to judge. The real Verifier is a later component.
-    """
-    hint = grounding._tokens(subgoal.success_hint)
-    if not hint:
-        return "action performed; no success_hint to check"
-    on_screen = set()
-    for el in screen.elements:
-        on_screen |= grounding._tokens(el.text)
-    hit = hint & on_screen
-    return f"success_hint tokens present: {len(hit)}/{len(hint)} ({', '.join(sorted(hit)) or 'none'})"
-
-
-def _screen_signature(screen: "ScreenState") -> tuple:
-    """Cheap fingerprint of a screen: which element labels are present.
-
-    Used to tell "the action changed the screen (progress)" from "nothing moved
-    (stuck)". Text set, not order, so minor reflows don't read as change.
-    """
-    return tuple(sorted({e.text.strip() for e in screen.elements if e.text.strip()}))

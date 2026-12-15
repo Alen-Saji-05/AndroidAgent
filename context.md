@@ -113,7 +113,7 @@ Refined from the abstract during implementation:
 | Planner agent | **Built** (decompose + reassess); no control loop yet ([planner/](planner/README.md)) |
 | Executor agent | **Working over ADB** (USB, wireless debugging, or phone hotspot) — control loop + LLM grounder (Groq) drives real multi-step tasks ([executor/](executor/README.md)); on-device (AccessibilityService) pending |
 | Voice input | **Working** — companion app does speech recognition on the phone and sends the command to the PC agent ([android/](android/README.md), D23) |
-| Verifier agent | Not started |
+| Verifier agent | **Built** — deterministic checks + LLM verdict after every action ([verifier/](verifier/README.md), D24) |
 | Shared state / memory | Not started |
 | Android app | Companion app (voice only); on-device agent not started |
 

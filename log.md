@@ -5,6 +5,26 @@ Dated, append-only. Newest first. Milestones are summarised in
 
 ---
 
+## 15 December - Verifier agent, and a faster loop
+
+**Verifier** ([D24](decisions.md)). New `verifier/` package replaces the keyword hint:
+deterministic before/after checks (change, diff, success_hint words, new error text),
+then a Groq verdict — success / progress / no_effect / failed / uncertain. An unchanged
+screen settles without a model call. Confident success (≥0.8) advances without the
+planner; a grounder claiming "done" must be confirmed. Heuristic fallback on any error.
+
+**Speed** ([D25](decisions.md)). Perception measured at ~7s/screen on CPU, read twice per
+step. Now: post-action screen reused (one read per step), OCR direction classifier off
+(~0.8s), launch waits for window focus instead of 1.8s, shorter settle between actions.
+Rejected after measuring: OCR downscale (lost a button label), parallel detector+OCR
+(slower). Overlay checked: boxes and labels unchanged.
+
+Tests: **133 offline** (+21 verifier and speed).
+
+**Not done:** not yet timed on the phone; accessibility tree is the next real speedup.
+
+---
+
 ## 15 December - Wireless ADB, voice commands via companion app
 
 **Wireless ADB.** `ADB_SERIAL=ip:port` now auto-connects at start, reconnects once on

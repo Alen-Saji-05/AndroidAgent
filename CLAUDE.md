@@ -12,7 +12,7 @@ See [context.md](context.md) for the full project description, scope, and refere
 
 ## Current State
 
-Four modules exist so far:
+Five modules exist so far:
 - **`perception/`** — the vision-based grounding path (screenshot → JSON elements).
 - **`planner/`** — decompose an instruction into subgoals, and reassess against the live
   screen (Gemini).
@@ -21,10 +21,12 @@ Four modules exist so far:
   physical phone, over USB, wireless debugging, or the phone's hotspot. Grounding is an
   LLM (`GroqGrounder`, D21) with a keyword fallback. Execution is ADB, to be replaced by
   an on-device AccessibilityService app (D18). `executor/server.py` is the voice bridge.
+- **`verifier/`** — judges each action's outcome (checks + LLM verdict); reports to the
+  Planner, which decides (D24).
 - **`android/`** — Kotlin companion app: phone-side speech recognition sends commands to
   the PC agent over `adb reverse` (D23). First piece of the Phase 1 app.
 
-No accessibility-tree perception path, real Verifier, shared state, or on-device agent yet.
+No accessibility-tree perception path, shared state, or on-device agent yet.
 
 The project uses a virtualenv at `.venv/`. **Always invoke it explicitly** — a bare
 `python` hits the system interpreter, which has none of the dependencies.

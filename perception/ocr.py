@@ -79,7 +79,11 @@ class RapidOCRBackend:
             from rapidocr import RapidOCR
 
             log.info("initialising RapidOCR")
-            self._engine = RapidOCR()
+            # No text-direction classifier: UI text is upright, and skipping it
+            # saves ~0.8s per screen with identical boxes on a real capture.
+            # (Downscaling the input was measured too and rejected: 0.6s saved,
+            # but it lost labels such as a "More places" button.)
+            self._engine = RapidOCR(params={"Global.use_cls": False})
         return self._engine
 
     def read(self, image: np.ndarray) -> list[TextRun]:

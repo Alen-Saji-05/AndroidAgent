@@ -57,6 +57,9 @@ class ScreenParser:
             raise PerceptionError("empty image")
         h, w = image.shape[:2]
 
+        # Sequential on purpose: running detector and OCR in parallel was
+        # measured SLOWER on CPU (6.8s vs 5.8s) — torch and onnxruntime fight
+        # over the same cores.
         t0 = time.perf_counter()
         detections = self.detector.detect(image)
         t_detect = time.perf_counter() - t0

@@ -61,7 +61,7 @@ USB or Wi-Fi, from a typed or **spoken** command. The on-device app is the next 
 | Planner | **Built** (decompose + reassess) — [planner/](planner/README.md) |
 | Executor (ADB harness + LLM grounder) | **Working** on hardware, USB or wireless — [executor/](executor/README.md) |
 | Voice input (companion app) | **Working** — phone-side speech → PC agent — [android/](android/README.md) |
-| Verifier | Not started |
+| Verifier | **Built** — checks + LLM verdict each step — [verifier/](verifier/README.md) |
 | Shared state & memory | Not started |
 | Android app (on-device agent) | Companion app only (voice); AccessibilityService pending |
 
@@ -131,7 +131,7 @@ Wireless: set `ADB_SERIAL=<ip>:<port>` in `.env` (setup in
 Then open the **Agent** app on the phone, speak, check the text, tap Send.
 See [android/README.md](android/README.md).
 
-The full offline suite is 112 tests (39 perception + 26 planner + 47 executor/server);
+The full offline suite is 133 tests (39 perception + 26 planner + 47 executor/server + 21 verifier);
 3 more integration tests run only with an API key.
 
 ## Constraints
@@ -155,6 +155,7 @@ Project-defining, not preferences:
 | [perception/README.md](perception/README.md) | Perception module reference |
 | [planner/README.md](planner/README.md) | Planner module reference |
 | [executor/README.md](executor/README.md) | Executor + control loop reference |
+| [verifier/README.md](verifier/README.md) | Verifier agent |
 | [android/README.md](android/README.md) | Voice companion app |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Final on-device target architecture |
 
