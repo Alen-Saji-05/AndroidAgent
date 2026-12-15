@@ -21,12 +21,14 @@ the planner, grounding, and loop never learn they moved. See decisions D18.
 
 | File | Role |
 |---|---|
-| `adb.py` | ADB wrapper (`SubprocessADB`) + `FakeADB` for tests; `screencap`, `shell` |
+| `adb.py` | ADB wrapper (`SubprocessADB`) + `FakeADB` for tests; `screencap`, `shell`, wireless `connect` + reconnect |
 | `actions.py` | `Tap/LongPress/Swipe/TypeText/KeyPress/Wait` → ADB `input` args |
 | `executor.py` | `Executor.execute(action)` — issue the command, let the UI settle |
-| `grounding.py` | subgoal + screen → `Action` (keyword heuristic; LLM later) |
-| `loop.py` | `AgentLoop` — the control loop, with the confirmation gate |
-| `cli.py` | `python -m executor.cli "…"` against a connected device |
+| `grounding.py` | keyword heuristic grounding + "open <app>" → launch intent (D20) |
+| `grounder.py` | pluggable `Grounder`: `GroqGrounder` (LLM, D21) / `HeuristicGrounder` |
+| `loop.py` | `AgentLoop` — the control loop, confirmation gate, `on_step` progress hook |
+| `cli.py` | `python -m executor.cli "…"`; also `connect_device` / `build_loop`, shared with the server |
+| `server.py` | voice bridge for the companion app (`python -m executor.server`, D23) |
 
 ## The loop
 
@@ -67,13 +69,47 @@ intent (D20) before any screenshot, for either grounder.
 ## Run it (needs a device)
 
 ```bash
-.gent.ps1 "open spotify and play the song tv off"
+.\agent.ps1 "open spotify and play the song tv off"
 ```
 
 The wrapper reads adb path, the Gemini key (planner) and the Groq key (grounder)
-from `.env`. Flags: `--grounder llm|heuristic|auto`, `--dry-run` (ground and print,
+from `.env`, plus `ADB_SERIAL` for wireless. Flags: `--grounder llm|heuristic|auto`, `--dry-run` (ground and print,
 send nothing), `--serial`, `--save-screens DIR`, `--max-steps N`, `-v`. Sensitive
 steps prompt on the terminal; `--yes` auto-approves (dangerous, off by default).
+
+### Wireless (no USB cable)
+
+One-time, Android 11+: Developer options → **Wireless debugging** → *Pair device
+with pairing code*, then on the computer:
+
+```bash
+adb pair <ip>:<pairing-port> <code>
+```
+
+Set `ADB_SERIAL=<ip>:<port>` in `.env` (the port shown on the Wireless debugging
+screen, not the pairing port), or pass `--serial`. The CLI runs `adb connect`
+itself, reconnects once if the link drops mid-run, and captures screens via
+on-device file + pull (`exec-out` stalls over Wi-Fi). Phone and computer must be
+on the same network; the port changes when Wireless debugging is toggled.
+
+### Over the phone's own hotspot
+
+Android's Wireless debugging switch usually won't run while the phone *is* the
+hotspot, so use legacy TCP mode (USB once, again after every reboot):
+
+```powershell
+adb tcpip 5555
+```
+
+The phone's address is the laptop's **Default Gateway** in `ipconfig` (its `ap0`
+interface). Set `ADB_SERIAL=<gateway>:5555`. Groq/Gemini calls then go over mobile
+data — text digests only, not screenshots.
+
+### Voice commands (companion app)
+
+`python -m executor.server` accepts commands from the Android companion app
+(`android/`), which does speech recognition on the phone. See
+[android/README.md](../android/README.md) and D23.
 
 The loop **wakes the device** first; a non-secure lock is dismissed, a PIN lock
 still needs you (never bypassed). Without a device the CLI exits cleanly.
@@ -81,25 +117,30 @@ still needs you (never bypassed). Without a device the CLI exits cleanly.
 ## Tests
 
 ```bash
-.venv/Scripts/python.exe -m pytest tests/test_executor.py -q
+.venv/Scripts/python.exe -m pytest tests/test_executor.py tests/test_adb_wireless.py tests/test_server.py -q
 ```
 
-18 tests: action→ADB mapping, `Executor`, grounding (match/back/scroll/type,
-read-only text ignored), and the loop (runs to completion, the gate blocks until
-confirmed, ungroundable subgoals go back to the planner not the device, transcript
-recorded). All on fakes — no device.
+44 tests, all on fakes — no device, no network: action→ADB mapping, `Executor`,
+grounding and launch resolution, the loop (runs to completion, the gate blocks until
+confirmed, ungroundable subgoals go back to the planner, transcript recorded), the
+Groq grounder with HTTP stubbed, wireless connect/reconnect/screencap, and the voice
+server's HTTP contract (one task at a time, gate stays on the PC).
 
 ## Verified on hardware
 
 `open chrome and search for pizza`, `open spotify and search for kendrick lamar`,
 and `open spotify and play the song tv off` all complete on a real phone with the
-LLM grounder.
+LLM grounder — over USB, wireless debugging, and the phone's hotspot. The same
+Chrome task also ran from a **spoken** command via the companion app.
 
 ## Not done
 
 - **Text-digest grounding only** — no vision. Bare unlabelled icons (outside the
   app-launch shortcut) still cannot be grounded; a vision model or the accessibility
   tree is the fix.
+- **Wireless port is manual** — the Wireless debugging port changes on every
+  toggle; `ADB_SERIAL` must be updated by hand. mDNS (`adb mdns services`) could
+  find it automatically.
 - **Verifier is a keyword hint**, not a real check. The real Verifier is a later piece.
 - **On-device app** — this is still the ADB harness (D18). The Kotlin
   AccessibilityService app is the next phase.

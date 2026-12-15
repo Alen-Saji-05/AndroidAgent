@@ -19,6 +19,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import time
 import urllib.request
 import urllib.error
 from typing import TYPE_CHECKING, Optional, Protocol
@@ -131,13 +132,21 @@ class GroqGrounder:
             headers={"Authorization": f"Bearer {self.api_key}",
                      "Content-Type": "application/json",
                      "User-Agent": "android-agent/0.1"})
-        try:
-            with urllib.request.urlopen(req, timeout=self.timeout) as r:
-                payload = json.load(r)
-        except urllib.error.HTTPError as e:
-            raise GrounderError(f"Groq request failed: {e.code} {e.read().decode()[:200]}") from e
-        except Exception as e:
-            raise GrounderError(f"Groq request failed: {e}") from e
+        # Transport errors (dropped Wi-Fi, a failed TLS handshake) are retried
+        # once: a single network blip should not end a whole multi-step task.
+        # HTTP errors (bad key, quota) are not transient and fail immediately.
+        for attempt in (1, 2):
+            try:
+                with urllib.request.urlopen(req, timeout=self.timeout) as r:
+                    payload = json.load(r)
+                break
+            except urllib.error.HTTPError as e:
+                raise GrounderError(f"Groq request failed: {e.code} {e.read().decode()[:200]}") from e
+            except Exception as e:
+                if attempt == 2:
+                    raise GrounderError(f"Groq request failed: {e}") from e
+                log.warning("Groq request failed (%s); retrying once", e)
+                time.sleep(1.0)
         try:
             content = payload["choices"][0]["message"]["content"]
             return json.loads(content)

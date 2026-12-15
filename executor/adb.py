@@ -67,15 +67,47 @@ class SubprocessADB:
     def _base(self) -> list[str]:
         return [self.adb] + (["-s", self.serial] if self.serial else [])
 
-    def _run(self, args: list[str], *, binary: bool = False):
+    def _run(self, args: list[str], *, binary: bool = False, _retry: bool = True):
         proc = subprocess.run(self._base() + args, capture_output=True,
                               timeout=self.timeout)
         if proc.returncode != 0:
-            raise ADBError(f"adb {' '.join(args)} failed: {proc.stderr.decode(errors='replace')[:200]}")
+            err = proc.stderr.decode(errors="replace")
+            # A wireless (ip:port) device drops to "offline" when Wi-Fi power-saves
+            # or the phone sleeps. Reconnect once and retry before giving up, so a
+            # transient blip does not kill a whole run.
+            if _retry and self._is_wireless() and ("offline" in err or "device not found" in err):
+                log.info("wireless device offline; reconnecting %s", self.serial)
+                subprocess.run([self.adb, "connect", self.serial],
+                               capture_output=True, timeout=self.timeout)
+                return self._run(args, binary=binary, _retry=False)
+            raise ADBError(f"adb {' '.join(args)} failed: {err[:200]}")
         return proc.stdout if binary else proc.stdout.decode(errors="replace")
 
+    def _is_wireless(self) -> bool:
+        return bool(self.serial) and ":" in self.serial
+
+    def connect(self) -> bool:
+        """`adb connect <ip:port>` for a wireless serial. True if now connected.
+
+        Android 11+ wireless debugging needs a one-time `adb pair ip:port code`
+        (done by the user, from Developer options) before connect will succeed.
+        """
+        if not self._is_wireless():
+            return False
+        proc = subprocess.run([self.adb, "connect", self.serial],
+                              capture_output=True, timeout=self.timeout)
+        out = (proc.stdout + proc.stderr).decode(errors="replace").lower()
+        ok = "connected to" in out and "cannot" not in out and "failed" not in out
+        if not ok:
+            log.warning("adb connect %s failed: %s", self.serial, out.strip()[:200])
+        return ok
+
     def devices(self) -> list[str]:
-        out = self._run(["devices"])
+        out = subprocess.run([self.adb, "devices"], capture_output=True,
+                             timeout=self.timeout)
+        if out.returncode != 0:
+            raise ADBError(f"adb devices failed: {out.stderr.decode(errors='replace')[:200]}")
+        out = out.stdout.decode(errors="replace")
         serials = []
         for line in out.splitlines()[1:]:
             line = line.strip()
@@ -84,14 +116,17 @@ class SubprocessADB:
         return serials
 
     def screencap(self) -> bytes:
-        # Preferred: exec-out streams raw bytes with no CRLF mangling (adb 1.0.35+).
-        try:
-            png = self._run(["exec-out", "screencap", "-p"], binary=True)
-            if png.startswith(b"\x89PNG"):
-                return png
-        except ADBError:
-            pass
-        # Fallback for old adb (no exec-out): capture on device, pull the file.
+        # exec-out streams raw bytes (adb 1.0.35+, fast over USB), but it STALLS
+        # over a tcpip/Wi-Fi link — the binary stream hangs. For wireless devices,
+        # go straight to the reliable capture-on-device-then-pull path (~0.7s).
+        if not self._is_wireless():
+            try:
+                png = self._run(["exec-out", "screencap", "-p"], binary=True)
+                if png.startswith(b"\x89PNG"):
+                    return png
+            except (ADBError, subprocess.TimeoutExpired):
+                pass
+        # Capture on device, pull the file. Works on old adb and over Wi-Fi.
         import os
         import tempfile
         remote = "/sdcard/_agent_screencap.png"

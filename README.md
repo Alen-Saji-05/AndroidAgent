@@ -51,17 +51,19 @@ Screen state comes from the **accessibility tree** where apps expose one, and fr
 
 ## Status
 
-Early. The vision perception path is built and tested; the agents are not.
+The agent runs real multi-step tasks on a physical phone from a PC harness, driven over
+USB or Wi-Fi, from a typed or **spoken** command. The on-device app is the next phase.
 
 | Component | Status |
 |---|---|
 | Screen perception — vision | **Built & verified end-to-end** — [perception/](perception/README.md) |
 | Screen perception — a11y tree | Not started |
 | Planner | **Built** (decompose + reassess) — [planner/](planner/README.md) |
-| Executor (ADB harness + LLM grounder) | **Working** — [executor/](executor/README.md) |
+| Executor (ADB harness + LLM grounder) | **Working** on hardware, USB or wireless — [executor/](executor/README.md) |
+| Voice input (companion app) | **Working** — phone-side speech → PC agent — [android/](android/README.md) |
 | Verifier | Not started |
 | Shared state & memory | Not started |
-| Android app | Not started |
+| Android app (on-device agent) | Companion app only (voice); AccessibilityService pending |
 
 ## Quick start
 
@@ -108,8 +110,29 @@ Turns an instruction into an ordered list of subgoals. Uses Gemini Flash when
 .venv/Scripts/python.exe -m planner.cli "book a cab to the airport"
 ```
 
-The full suite is 65 tests (39 perception + 26 planner); 3 more integration
-tests run only with an API key.
+### Run a task on a phone
+
+Needs a device over ADB, the detector weights, and keys in `.env` (`GEMINI_API_KEY`,
+`GROQ_API_KEY`; see `.env.example`).
+
+```powershell
+.\agent.ps1 "open chrome and search for pizza"
+```
+
+Wireless: set `ADB_SERIAL=<ip>:<port>` in `.env` (setup in
+[executor/README.md](executor/README.md#wireless-no-usb-cable)).
+
+### Voice
+
+```powershell
+.venv\Scripts\python.exe -m executor.server
+```
+
+Then open the **Agent** app on the phone, speak, check the text, tap Send.
+See [android/README.md](android/README.md).
+
+The full offline suite is 112 tests (39 perception + 26 planner + 47 executor/server);
+3 more integration tests run only with an API key.
 
 ## Constraints
 
@@ -132,6 +155,8 @@ Project-defining, not preferences:
 | [perception/README.md](perception/README.md) | Perception module reference |
 | [planner/README.md](planner/README.md) | Planner module reference |
 | [executor/README.md](executor/README.md) | Executor + control loop reference |
+| [android/README.md](android/README.md) | Voice companion app |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Final on-device target architecture |
 
 ## References
 

@@ -30,6 +30,7 @@ log = logging.getLogger(__name__)
 
 Perceive = Callable[[], "ScreenState"]
 ConfirmCb = Callable[["Subgoal"], bool]
+OnStep = Callable[["StepRecord"], None]
 
 
 def deny(_subgoal) -> bool:
@@ -65,12 +66,14 @@ class AgentLoop:
         grounder: Optional["Grounder"] = None,
         confirm_cb: ConfirmCb = deny,
         max_steps: int = 25,
+        on_step: Optional[OnStep] = None,
     ) -> None:
         self.planner = planner
         self.executor = executor
         self.perceive = perceive
         self.confirm_cb = confirm_cb
         self.max_steps = max_steps
+        self.on_step = on_step        # progress hook (e.g. the companion-app server)
         self.grounder = grounder or HeuristicGrounder()
         self._packages: Optional[list[str]] = None  # cached installed packages
         self._last_action = ""
@@ -104,6 +107,8 @@ class AgentLoop:
         self._wake_device()
         plan = self.planner.decompose(goal)
         result = RunResult(plan=plan)
+        if self.on_step is not None:
+            result.steps = _NotifyingList(self.on_step)
         log.info("goal %r -> %d subgoals", goal, len(plan.subgoals))
 
         for step in range(1, self.max_steps + 1):
@@ -194,6 +199,21 @@ class AgentLoop:
             result.stopped = plan.status.value
         log.info("run ended: %s after %d steps", result.stopped, len(result.steps))
         return result
+
+
+class _NotifyingList(list):
+    """A step list that reports each record as it is appended."""
+
+    def __init__(self, cb: OnStep) -> None:
+        super().__init__()
+        self._cb = cb
+
+    def append(self, rec) -> None:
+        super().append(rec)
+        try:
+            self._cb(rec)
+        except Exception:  # a broken listener must never stop the loop
+            log.exception("on_step callback failed")
 
 
 def _is_tap(action: Action) -> bool:

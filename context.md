@@ -111,10 +111,11 @@ Refined from the abstract during implementation:
 | Screen perception — vision path | **Built, verified end-to-end** ([perception/](perception/README.md)) |
 | Screen perception — accessibility tree | Not started |
 | Planner agent | **Built** (decompose + reassess); no control loop yet ([planner/](planner/README.md)) |
-| Executor agent | **Working over ADB** — control loop + LLM grounder (Groq) drives real multi-step tasks ([executor/](executor/README.md)); on-device (AccessibilityService) pending |
+| Executor agent | **Working over ADB** (USB, wireless debugging, or phone hotspot) — control loop + LLM grounder (Groq) drives real multi-step tasks ([executor/](executor/README.md)); on-device (AccessibilityService) pending |
+| Voice input | **Working** — companion app does speech recognition on the phone and sends the command to the PC agent ([android/](android/README.md), D23) |
 | Verifier agent | Not started |
 | Shared state / memory | Not started |
-| Android app | Not started |
+| Android app | Companion app (voice only); on-device agent not started |
 
 The vision path takes a screenshot and emits JSON describing every detected UI element
 (type, text, bounds, tap centre, interactability). It runs standalone on a dev machine —

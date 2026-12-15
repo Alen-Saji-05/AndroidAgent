@@ -451,3 +451,26 @@ all passed):
    multi-step subgoal ("search and play") legitimately needs several actions; each
    is progress, not a failed attempt. Attempts reset whenever the screen
    fingerprint changes, so give-up now means *actually stuck*, not *still working*.
+
+---
+
+## D23 — Voice input: phone-side recognition in a companion app, bridged by `adb reverse`
+
+**Accepted** · 2026-12-15
+
+Voice commands come from the **phone's** microphone, recognised **on the phone**
+(`SpeechRecognizer`, on-device where available), in a minimal Kotlin app. The
+transcript goes to the PC agent over `adb reverse` to a server bound to localhost.
+
+Rejected: PC microphone + Whisper (wrong device for the user to speak to, and throwaway
+once the app exists); scrcpy mic forwarding (extra tool, latency, a hack). The
+companion app is the skeleton of the Phase 1 app — the AccessibilityService lands in
+the same project later.
+
+`adb reverse` over loopback keeps the bridge off the Wi-Fi network entirely: only a
+device with an authorised ADB connection can reach it.
+
+**Safety:** the transcript is shown and editable before Send — a misheard command
+never runs by itself. The confirmation gate stays on the PC terminal; the phone
+cannot approve a sensitive step, and voice is never an approval (spoofable by
+another speaker or by audio the app on screen plays).

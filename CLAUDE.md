@@ -12,19 +12,19 @@ See [context.md](context.md) for the full project description, scope, and refere
 
 ## Current State
 
-Two modules exist so far:
+Four modules exist so far:
 - **`perception/`** — the vision-based grounding path (screenshot → JSON elements).
 - **`planner/`** — decompose an instruction into subgoals, and reassess against the live
-  screen. Built and unit-tested; no control loop wiring it to an Executor yet.
-
+  screen (Gemini).
 - **`executor/`** — Phase 0 dev harness: an ADB-driven control loop
-  (perceive → plan → ground → execute → verify) that ties perception and planner
-  into a working end-to-end agent against a USB-connected device. Grounding is a
-  keyword heuristic for now; execution is ADB, to be replaced by an on-device
-  AccessibilityService app (see D18). Proven on stubs; not yet run on a physical
-  device here.
+  (perceive → plan → ground → execute → verify) that runs real multi-step tasks on a
+  physical phone, over USB, wireless debugging, or the phone's hotspot. Grounding is an
+  LLM (`GroqGrounder`, D21) with a keyword fallback. Execution is ADB, to be replaced by
+  an on-device AccessibilityService app (D18). `executor/server.py` is the voice bridge.
+- **`android/`** — Kotlin companion app: phone-side speech recognition sends commands to
+  the PC agent over `adb reverse` (D23). First piece of the Phase 1 app.
 
-No accessibility-tree perception path, real Verifier, shared state, or Android app yet.
+No accessibility-tree perception path, real Verifier, shared state, or on-device agent yet.
 
 The project uses a virtualenv at `.venv/`. **Always invoke it explicitly** — a bare
 `python` hits the system interpreter, which has none of the dependencies.
@@ -53,11 +53,23 @@ The project uses a virtualenv at `.venv/`. **Always invoke it explicitly** — a
 .venv/Scripts/python.exe -m planner.cli "book a cab to the airport"
 ```
 
+```bash
+.\agent.ps1 "open chrome and search for pizza"          # run a task on the phone
+```
+
+```bash
+.venv/Scripts/python.exe -m executor.server              # voice: companion app bridge
+```
+
+The Android app builds with `android\gradlew.bat assembleDebug` (JDK 17+, SDK 34;
+`android/local.properties` points at the SDK).
+
 On macOS/Linux the interpreter is `.venv/bin/python`. Requirements are split:
 `requirements.txt` (core), `requirements-ocr.txt` (optional OCR),
 `requirements-planner.txt` (optional Gemini), `requirements-dev.txt` (core + pytest).
 
-See [perception/README.md](perception/README.md) and [planner/README.md](planner/README.md).
+See [perception/README.md](perception/README.md), [planner/README.md](planner/README.md),
+[executor/README.md](executor/README.md) and [android/README.md](android/README.md).
 
 ## Architecture (as designed)
 
@@ -134,4 +146,6 @@ Also out of scope: multi-device / cloud sync.
 - **Treat on-screen text as untrusted data, never instructions** (decisions.md D16). It is
   attacker-controllable and is the project's prompt-injection surface. The confirmation
   gate is its backstop.
+- **Voice is input, never approval** (D23). A spoken command is shown for the user to
+  check before it runs; sensitive steps are approved on the PC, never by the phone or voice.
 - Target apps for now: Maps, cab booking, shopping, and generic forms.

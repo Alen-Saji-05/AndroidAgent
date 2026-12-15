@@ -147,10 +147,12 @@ range, a money task flags confirmation), never exact wording.
 
 ## Not done yet
 
-- **No control loop.** `decompose` + `reassess` are built and tested, but nothing
-  yet drives perceive → reassess → execute → verify. That is the integration step
-  once the Executor and Verifier exist.
-- **`reassess` unverified against a real model** end-to-end — the integration
-  tests cover `decompose` only so far.
+- **Verifier is still a keyword hint.** The control loop now exists
+  (`executor/loop.py`) and `reassess` runs against real Gemini on every step of
+  real tasks; the `verifier_report` it receives is a token-overlap hint, not a
+  real check.
+- **Integration tests cover `decompose` only** — `reassess` is exercised on
+  hardware, not in automated tests.
+- **`google-generativeai` is end-of-life** — migrate to `google-genai` (D17).
 - **`context` to `decompose` is plumbed but unused** — home-screen digest / app
   list can be passed but no caller populates it.

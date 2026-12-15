@@ -289,3 +289,10 @@ class TestGroqGrounder:
             for k, v in saved.items():
                 if v is not None:
                     os.environ[k] = v
+
+
+def test_launch_prefers_specific_word_over_vendor():
+    from executor.grounding import resolve_launch
+    pkgs = ["com.google.ar.core", "com.google.android.youtube",
+            "com.google.android.gm", "com.android.chrome"]
+    assert resolve_launch("Open the Google Chrome app", pkgs).package == "com.android.chrome"

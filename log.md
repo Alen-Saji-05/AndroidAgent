@@ -5,6 +5,39 @@ Dated, append-only. Newest first. Milestones are summarised in
 
 ---
 
+## 15 December - Wireless ADB, voice commands via companion app
+
+**Wireless ADB.** `ADB_SERIAL=ip:port` now auto-connects at start, reconnects once on
+"offline", and captures via on-device file + pull (`exec-out` stalls over Wi-Fi).
+Paired a phone via Android 11+ wireless debugging; `open chrome and search for pizza`
+completed over Wi-Fi in 3 steps. Fixed launch resolution picking `com.google.ar.core`
+for "Google Chrome" (most-specific word now tried first).
+
+**Voice** ([D23](decisions.md)). New `android/` companion app (Kotlin, no libs):
+phone-side `SpeechRecognizer` -> editable transcript -> Send. New `executor/server.py`
+bridge on 127.0.0.1:8765, reached via `adb reverse`; streams per-step progress via a
+new `AgentLoop(on_step=...)` hook. Gate stays on the PC terminal.
+Verified on hardware: "open chrome and search for pizza" spoken on the phone ran to
+`done` in 2 steps. Built with JDK 21 + Gradle 8.7 + SDK 34 (no Android Studio).
+
+**Phone hotspot.** Android 11+ wireless debugging often refuses to run when the phone is
+the hotspot host, so the hotspot path uses legacy `adb tcpip 5555` (USB once per reboot)
+at the phone's `ap0` address (the laptop's default gateway). Screencap and the voice
+bridge both work over it.
+
+**Groq retry.** A one-off TLS handshake failure (`URLError: [Errno 2]`) killed a whole
+voice task. Transport errors are now retried once; HTTP errors (key, quota) still fail fast.
+
+Refactor: `cli.py` split into `connect_device` / `build_loop` / `print_result`, shared
+with the server so both entry points run the identical agent.
+
+Tests: **112 offline** (+6 wireless ADB, +5 server, +1 launch).
+
+**Not done:** mDNS auto-discovery (the wireless-debugging port changes on every toggle);
+CLAUDE.md / README status tables still stale.
+
+---
+
 ## 26 September - LLM Executor (Groq), and the loop that finally plays a song
 
 Built the LLM Executor and drove real multi-step tasks to completion on a physical phone.

@@ -179,17 +179,35 @@ With those in place, the agent opened Spotify, navigated to search, typed "TV Of
 tapped the correct song — the model picking the real search box that perception had
 mislabelled as a button, and the right row among many. The song played.
 
+## Phase 7 — Cutting the cable, and a voice
+
+**2026-12-15.** Two steps toward the phone being the thing you talk to.
+
+**Wireless.** The harness learned to run over Wi-Fi: wireless debugging, and — since
+Android won't run wireless debugging while the phone *is* the hotspot — legacy
+`adb tcpip` over the phone's own hotspot. Real use surfaced the usual crop: binary
+`exec-out` screen capture stalls over Wi-Fi, and "open Google Chrome" launched ARCore
+because "google" matched first. Both fixed.
+
+**Voice** ([D23](decisions.md)). Rather than a PC microphone, the voice comes from the
+phone: a small Kotlin companion app runs Android's own speech recogniser, shows the
+transcript for the user to correct, and sends it to the PC agent through `adb reverse` —
+a tunnel that never touches the Wi-Fi network. The app is deliberately powerless over
+the confirmation gate: it can say a step is waiting, never approve it. It is also the
+first piece of the Phase 1 app, where the AccessibilityService will live.
+
 ## Where things stand
 
-The agent now runs real tasks end to end. Perception emits a stable `UIElement` schema; the
+The agent now runs real tasks end to end, from a typed or spoken command, with the
+phone on a cable or not. Perception emits a stable `UIElement` schema; the
 Planner consumes it (via a compact screen digest) and produces a revisable subgoal plan.
 Both were built the same way — pluggable backend, stub-driven tests, JSON contracts — and
 that discipline is now the house style rather than a one-off.
 
-The gap between "built" and "working" is now explicit: there is **no control loop**. The
-Planner's `decompose` and `reassess` exist and are unit-tested, but nothing yet drives
-perceive → reassess → execute → verify, because the Executor and Verifier do not exist. The
-Planner's `reassess` is therefore unverified against a real model end-to-end.
+What remains is the gap between a PC harness and a product: the agent still runs on the
+laptop and drives the phone over ADB. The **Verifier** is a keyword hint, perception is
+vision-only (no accessibility tree yet), and the on-device app — AccessibilityService as
+eyes and hands, an on-device model — is the next phase.
 
 Carried forward from earlier phases: perception thresholds are still tuned against one
 synthetic screen ([D7](decisions.md)); on-device inference is deferred for both the detector

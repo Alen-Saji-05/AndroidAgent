@@ -106,12 +106,18 @@ def resolve_launch(desc: str, packages: list[str]) -> Optional[LaunchApp]:
 
     norm = [re.sub(r"[^a-z0-9]", "", p.lower()) for p in packages]
     # Candidate keys: each word, and the whole phrase joined ("play store"->"playstore").
-    candidates = [w for w in words if len(w) >= 3]
+    def hits(key: str) -> list[str]:
+        return [packages[i] for i, p in enumerate(norm) if key in p]
+
+    # Single words: most specific first (fewest matching packages), so "google
+    # chrome" tries "chrome" (1 hit) before "google" (dozens, e.g. com.google.ar.core).
+    candidates = sorted((w for w in words if len(w) >= 3),
+                        key=lambda w: len(hits(w)) or float("inf"))
     if len(words) > 1:
         candidates.insert(0, "".join(words))  # try the specific multi-word name first
 
     for key in candidates:
-        matches = [packages[i] for i, p in enumerate(norm) if key in p]
+        matches = hits(key)
         if matches:
             best = min(matches, key=len)  # shortest package = least likely a variant
             log.debug("launch %r -> %s (key %r)", tail.strip(), best, key)
