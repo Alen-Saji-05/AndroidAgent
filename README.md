@@ -60,10 +60,10 @@ USB or Wi-Fi, from a typed or **spoken** command. The on-device app is the next 
 | Screen perception — a11y tree | **Built, default** — ~2.4s/screen, vision fallback — [perception/](perception/README.md#accessibility-tree-primary) |
 | Planner | **Built** (decompose + reassess) — [planner/](planner/README.md) |
 | Executor (ADB harness + LLM grounder) | **Working** on hardware, USB or wireless — [executor/](executor/README.md) |
-| Voice input (companion app) | **Working** — phone-side speech → PC agent — [android/](android/README.md) |
+| Voice input | **Working** — speech recognised on the phone |
+| **On-device app** | **Built** — whole agent on the phone via AccessibilityService, no PC — [android/](android/README.md) |
 | Verifier | **Built** — checks + LLM verdict each step — [verifier/](verifier/README.md) |
 | Shared state & memory | Not started |
-| Android app (on-device agent) | Companion app only (voice); AccessibilityService pending |
 
 ## Quick start
 

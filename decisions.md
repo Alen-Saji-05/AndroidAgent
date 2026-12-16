@@ -25,16 +25,17 @@ Status: **Accepted** (in force) · **Superseded** · **Open** (not yet settled).
 | D15 | Confirmation gate enforced in code | Accepted |
 | D16 | Screen text is untrusted data | Accepted — applies to planner, grounder and verifier |
 | D17 | Pluggable planner backend, Gemini Flash | Accepted — `google-generativeai` EOL debt open |
-| D18 | AccessibilityService on-device, ADB as harness | Accepted |
+| D18 | AccessibilityService on-device, ADB as harness | Accepted — implemented in D28 |
 | D19 | Heuristic grounding in Phase 0 | **Superseded** by D21 (kept as fallback) |
 | D20 | "Open <app>" by launcher intent | Accepted |
 | D21 | LLM grounder (Groq) | Accepted |
 | D22 | Loop robustness fixes | Accepted — give-up rule now uses Verifier verdicts (D24) |
-| D23 | Voice via phone-side companion app | Accepted |
+| D23 | Voice via phone-side companion app | Accepted — approval moved to the phone in D28 |
 | D24 | Verifier agent | Accepted |
 | D25 | Loop speed choices | Accepted |
 | D26 | Accessibility tree as default perception | Accepted |
 | D27 | Wireless harness: wireless debugging, or `adb tcpip` on hotspot | Accepted |
+| D28 | Agent runs on the phone: AccessibilityService + Kotlin core | Accepted — not yet run on hardware |
 
 ---
 
@@ -636,3 +637,41 @@ same link via `adb reverse`.
 **Known gap:** the wireless-debugging port is set by hand; `adb mdns services` could
 find it automatically.
 
+
+---
+
+## D28 — The agent runs on the phone: AccessibilityService + a Kotlin core
+
+**Accepted** · 2026-12-16 · implements D18 · supersedes the PC-only path for normal use
+
+The app (`android/`) now runs the whole agent on the phone with no PC. `AgentService`
+(an AccessibilityService) is eyes and hands: it snapshots the accessibility tree of
+the app in front, dispatches gestures, sets text (`ACTION_SET_TEXT`), presses Enter
+(`ACTION_IME_ENTER`) and launches apps. The planner, grounder, verifier and loop are
+ported to a **pure-Kotlin core** (`core/`, no Android imports, JVM unit-tested) with
+the Python prompts and rules unchanged. Gemini and Groq are called directly over
+HTTPS.
+
+**Choices**
+
+- **Tree only in v1.** Vision is Python (torch + ONNX); porting it is its own project.
+  An inadequate tree stops the run with a reason rather than guessing.
+- **Launch by app label**, from the launcher's own app list — fixes the Play Store
+  case D20's package-name matching could not.
+- **Text is set, not typed**: `ACTION_SET_TEXT` on the focused field is exact and
+  needs no keyboard.
+- **The gate moves to the phone.** D23 kept approval on the PC because the app was a
+  remote; now the user is at the phone, so approval is an Approve/Deny panel (an
+  accessibility overlay). The agent cannot press it: its thread blocks while approval
+  is pending, and the service refuses agent gestures inside the panel while it shows.
+  Voice is still never an approval.
+- **The agent never reads or acts on its own app**, and starts each task from the
+  home screen so its first screen is not its own UI.
+- **Keys in app-private storage**, backups off. Adequate for a prototype on one's own
+  phone; Keystore encryption is the production answer.
+- **PC mode** remains as a setting, so the Python harness (vision fallback, ADB) is
+  still usable for development and evaluation.
+
+**Not yet verified on hardware** at the time of writing: the build installs and the
+18 core tests pass; a full on-device task needs the keys and the service enabled by
+the user.

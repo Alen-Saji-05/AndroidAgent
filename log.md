@@ -5,6 +5,22 @@ Dated, append-only. Newest first. Milestones are summarised in
 
 ---
 
+## 16 December - The agent moves onto the phone
+
+New on-device agent in `android/` ([D28](decisions.md)): `AgentService` (AccessibilityService)
+snapshots the accessibility tree, dispatches gestures, sets text, presses Enter and launches
+apps; `core/` is a pure-Kotlin port of the tree parser, planner, grounder, verifier and loop,
+prompts unchanged, calling Gemini and Groq over HTTPS. Settings screen for keys; floating
+panel for progress, Stop and Approve/Deny. The agent cannot press Approve (thread blocked
+while pending; gestures inside the panel refused) and never reads or launches its own app.
+App launch now matches the visible app label, fixing the Play Store case.
+
+Builds and installs; **18 JVM unit tests** pass (tree parsing, launch-by-label, gate,
+verifier, loop on a fake device). **Not yet run on hardware**: needs API keys entered and the
+accessibility service enabled on the phone.
+
+---
+
 ## 16 December - Accessibility tree perception (the primary path, finally)
 
 `perception/accessibility.py`: `uiautomator dump` XML -> the same `ScreenState`, typed from

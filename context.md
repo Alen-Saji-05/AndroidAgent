@@ -121,7 +121,7 @@ Refined from the abstract during implementation:
 | Voice input | **Working** — companion app recognises speech on the phone, sends it to the PC agent over `adb reverse` ([android/](android/README.md), D23) |
 | Logging | Per-step transcript (`StepRecord`) with verifier verdicts and per-stage timings; no replay tool yet |
 | Shared state / memory | Not started |
-| Android app (on-device agent) | Companion app only (voice); on-device agent not started |
+| Android app (on-device agent) | **Built** — AccessibilityService + Kotlin port of planner/grounder/verifier/loop; tree-only perception; approval panel ([android/](android/README.md), D28). Not yet run on hardware |
 | Evaluation | Not started — needed for a paper (task suite, success rate, latency) |
 
 **Verified on hardware:** "open chrome and search for pizza/weather", "open spotify and

@@ -20,3 +20,10 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
 }
+
+dependencies {
+    // JVM unit tests for the pure-Kotlin agent core. org.json is part of Android
+    // but stubbed in unit tests, so tests use the real implementation.
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20231013")
+}

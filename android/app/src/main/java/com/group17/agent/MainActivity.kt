@@ -24,15 +24,16 @@ import android.widget.TextView
 import java.util.concurrent.Executors
 
 /**
- * Voice companion for the PC agent.
+ * The agent app's main screen: speak or type a command, check it, tap Send.
  *
- * Speech recognition runs ON THE PHONE (on-device recogniser where the phone
- * has one, else the system recogniser with offline preferred). The transcript is
- * shown for the user to check or edit; nothing is sent until they tap Send, so a
- * misheard command never runs on its own.
+ * Speech recognition runs ON THE PHONE (on-device recogniser where available).
+ * The transcript is editable and nothing runs until Send, so a misheard command
+ * never runs on its own (D23).
  *
- * This app cannot approve sensitive steps. Approval stays on the PC terminal
- * (decisions.md D15): the app only shows that the agent is waiting.
+ * By default the whole agent runs on the phone (D28): AgentService reads the
+ * screen and acts, sensitive steps are approved in its floating panel. In PC
+ * mode (Settings) the command goes to the Python harness instead, and approval
+ * stays on the PC terminal.
  */
 class MainActivity : Activity() {
 
@@ -54,7 +55,32 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(buildLayout())
+        AgentRunner.observer = runObserver
+    }
+
+    override fun onResume() {
+        super.onResume()
         checkConnection()
+    }
+
+    private val runObserver = object : AgentRunner.Observer {
+        private val log = StringBuilder()
+        override fun onStatus(text: String) {
+            hearing.text = text
+        }
+        override fun onStep(rec: com.group17.agent.core.StepRecord) {
+            log.append("${rec.step}. ${rec.subgoal}\n    ${rec.action ?: "—"} → ${rec.update}")
+            if (rec.verdict.isNotEmpty()) log.append(" [${rec.verdict}]")
+            log.append("\n")
+            progress.text = log.toString()
+        }
+        override fun onFinished(result: com.group17.agent.core.RunResult) {
+            log.append("\nFinished: ${result.stopped}\n")
+            if (result.timings.isNotEmpty()) log.append("time: ${result.timingSummary()}\n")
+            progress.text = log.toString()
+            log.setLength(0)
+            sendButton.isEnabled = true
+        }
     }
 
     override fun onDestroy() {
@@ -166,6 +192,13 @@ class MainActivity : Activity() {
     // ----------------------------------------------------------------- agent
 
     private fun checkConnection() {
+        if (!Settings(this).pcMode) {
+            val on = AgentService.isRunning
+            connection.text = if (on) "● Agent ready (runs on this phone)" else
+                "● Accessibility service off — tap here to turn it on"
+            connection.setTextColor(if (on) Color.parseColor("#2E7D32") else Color.parseColor("#C62828"))
+            return
+        }
         io.execute {
             val ok = client.health()
             main.post {
@@ -180,6 +213,17 @@ class MainActivity : Activity() {
         val goal = commandField.text.toString().trim()
         if (goal.isEmpty()) {
             hearing.text = "Say or type a command first."
+            return
+        }
+        if (!Settings(this).pcMode) {
+            val error = AgentRunner.start(this, goal)
+            if (error != null) {
+                progress.text = error
+                if (!AgentService.isRunning) openAccessibilitySettings()
+            } else {
+                sendButton.isEnabled = false
+                progress.text = "\"$goal\"\n\n"
+            }
             return
         }
         sendButton.isEnabled = false
@@ -259,10 +303,17 @@ class MainActivity : Activity() {
             typeface = Typeface.DEFAULT_BOLD
         })
         connection = TextView(this).apply {
-            text = "Checking connection…"
-            setOnClickListener { checkConnection() }
+            text = "Checking…"
+            setOnClickListener {
+                if (!Settings(this@MainActivity).pcMode && !AgentService.isRunning) openAccessibilitySettings()
+                else checkConnection()
+            }
         }
         root.addView(connection)
+        root.addView(Button(this).apply {
+            text = "Settings"
+            setOnClickListener { startActivity(Intent(this@MainActivity, SettingsActivity::class.java)) }
+        })
 
         micButton = Button(this).apply {
             text = "Speak"
@@ -302,6 +353,10 @@ class MainActivity : Activity() {
         root.addView(progress)
 
         return ScrollView(this).apply { addView(root) }
+    }
+
+    private fun openAccessibilitySettings() {
+        startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
     }
 
     companion object {

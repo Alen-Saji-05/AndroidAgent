@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">Agent</string>
+    <string name="service_label">Agent</string>
+    <string name="service_description">Lets the Agent app read the screen and tap, type and scroll in other apps to carry out the commands you give it. It acts only when you send a command, and asks you before payments, messages, OTPs and other sensitive steps.</string>
 </resources>

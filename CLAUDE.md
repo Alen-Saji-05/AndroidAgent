@@ -24,10 +24,12 @@ Five modules exist so far:
   an on-device AccessibilityService app (D18). `executor/server.py` is the voice bridge.
 - **`verifier/`** — judges each action's outcome (checks + LLM verdict); reports to the
   Planner, which decides (D24).
-- **`android/`** — Kotlin companion app: phone-side speech recognition sends commands to
-  the PC agent over `adb reverse` (D23). First piece of the Phase 1 app.
+- **`android/`** — the on-device agent app (D28): `AgentService` (AccessibilityService) reads
+  the tree and acts; `core/` is a pure-Kotlin port of planner/grounder/verifier/loop with the
+  same prompts. Voice input, approval panel. PC mode still sends commands to `executor.server`.
+  Keep the Python and Kotlin prompts/rules in step when changing either.
 
-No shared state/memory module or on-device agent yet.
+No shared state/memory module, on-device models, or on-device vision yet.
 
 The project uses a virtualenv at `.venv/`. **Always invoke it explicitly** — a bare
 `python` hits the system interpreter, which has none of the dependencies.
