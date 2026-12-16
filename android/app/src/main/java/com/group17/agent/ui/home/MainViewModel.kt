@@ -46,6 +46,7 @@ data class HomeLocal(
     val pcMode: Boolean = false,
     val micGranted: Boolean = false,
     val keysMissing: Boolean = false,
+    val bubbleEnabled: Boolean = true,
     /** A one-shot message for the snackbar (send errors). */
     val message: String? = null,
 )
@@ -75,6 +76,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private val ctx get() = getApplication<Application>()
 
+    init {
+        // The service can (re)connect after the screen was shown, e.g. right
+        // after an update; re-check instead of showing a stale "service off".
+        viewModelScope.launch { AgentService.connected.collect { checkConnection() } }
+    }
+
     // ------------------------------------------------------------- lifecycle
 
     /** Re-read everything that can change while the app is in the background. */
@@ -86,8 +93,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 micGranted = ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
                     PackageManager.PERMISSION_GRANTED,
                 keysMissing = !s.pcMode && (s.geminiKey.isBlank() || s.groqKey.isBlank()),
+                bubbleEnabled = s.bubbleEnabled,
             )
         }
+        AgentService.instance?.refreshBubble()
         checkConnection()
     }
 
@@ -103,6 +112,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val ok = withContext(Dispatchers.IO) { client.health() }
             local.update { it.copy(connection = if (ok) Connection.READY_PC else Connection.PC_UNREACHABLE) }
         }
+    }
+
+    fun setBubbleEnabled(on: Boolean) {
+        Settings(ctx).bubbleEnabled = on
+        local.update { it.copy(bubbleEnabled = on) }
+        AgentService.instance?.refreshBubble()
     }
 
     fun onCommandChange(text: String) = local.update { it.copy(command = text) }

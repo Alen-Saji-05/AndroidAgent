@@ -15,11 +15,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Accessibility
+import androidx.compose.material.icons.rounded.BubbleChart
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.ErrorOutline
@@ -44,6 +46,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -57,6 +60,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -93,6 +97,7 @@ data class HomeActions(
     val onOpenAccessibility: () -> Unit = {},
     val onRequestMic: () -> Unit = {},
     val onOpenSettings: () -> Unit = {},
+    val onBubbleToggle: (Boolean) -> Unit = {},
     val onMessageShown: () -> Unit = {},
 )
 
@@ -160,6 +165,10 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions) {
                     body = "The planner and grounder need a Gemini key and a Groq key.",
                     action = "Open settings", onAction = actions.onOpenSettings,
                 )
+            }
+
+            if (l.connection == Connection.READY_ON_DEVICE) item(key = "bubble") {
+                BubbleToggleCard(l.bubbleEnabled, actions.onBubbleToggle)
             }
 
             item(key = "orb") {
@@ -270,6 +279,25 @@ private fun SetupCard(icon: ImageVector, title: String, body: String, action: St
             Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             FilledTonalButton(onClick = onAction, modifier = Modifier.align(Alignment.End)) { Text(action) }
         }
+    }
+}
+
+@Composable
+private fun BubbleToggleCard(enabled: Boolean, onToggle: (Boolean) -> Unit) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        ListItem(
+            colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+            leadingContent = { Icon(Icons.Rounded.BubbleChart, contentDescription = null) },
+            headlineContent = { Text("Floating bubble") },
+            supportingContent = {
+                Text("A living orb at the bottom of the screen, over any app. Tap it to open; long-press to hide it until you open this app again.")
+            },
+            trailingContent = { Switch(checked = enabled, onCheckedChange = onToggle) },
+            modifier = Modifier.toggleable(value = enabled, role = Role.Switch, onValueChange = onToggle),
+        )
     }
 }
 

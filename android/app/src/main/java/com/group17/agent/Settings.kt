@@ -22,6 +22,11 @@ class Settings(context: Context) {
     var groqModel: String
         get() = p.getString("groq_model", "openai/gpt-oss-120b") ?: "openai/gpt-oss-120b"
         set(v) = p.edit().putString("groq_model", v.trim().ifBlank { "openai/gpt-oss-120b" }).apply()
+    /** Show the floating assistant bubble over other apps (on-device mode). */
+    var bubbleEnabled: Boolean
+        get() = p.getBoolean("bubble_enabled", true)
+        set(v) = p.edit().putBoolean("bubble_enabled", v).apply()
+
     var llmVerifier: Boolean
         get() = p.getBoolean("llm_verifier", true)
         set(v) = p.edit().putBoolean("llm_verifier", v).apply()

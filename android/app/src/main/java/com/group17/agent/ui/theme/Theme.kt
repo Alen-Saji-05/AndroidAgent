@@ -13,18 +13,36 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
 /**
- * The orb's gradient palette. Derived from the active color scheme so it follows
- * the wallpaper on Android 12+; [warning] is used while an approval is pending.
+ * The orb's palette: luminous blobs over a deep core. Deliberately fixed rather
+ * than taken from the (possibly monochrome) wallpaper scheme: the orb is the
+ * agent's character and should look alive on every phone. [warning] replaces
+ * it while an approval is pending.
  */
 @Immutable
 data class OrbColors(
     val calm: List<Color>,
     val warning: List<Color>,
+    val core: Color,
+    val warningCore: Color,
 )
 
+private val OrbCalm = listOf(
+    Color(0xFF5B5BF7),   // indigo
+    Color(0xFF35D0FF),   // cyan
+    Color(0xFFB15CFF),   // violet
+    Color(0xFFFF5FA2),   // pink
+)
+private val OrbWarning = listOf(
+    Color(0xFFFF4D4D),
+    Color(0xFFFF8A3D),
+    Color(0xFFFFC14D),
+    Color(0xFFFF4D7A),
+)
+
+@Suppress("UNUSED_PARAMETER")
 fun orbColorsFor(scheme: ColorScheme) = OrbColors(
-    calm = listOf(scheme.primary, scheme.tertiary, scheme.secondary),
-    warning = listOf(scheme.error, scheme.errorContainer, scheme.error),
+    calm = OrbCalm, warning = OrbWarning,
+    core = Color(0xFF110E2C), warningCore = Color(0xFF2A0A0A),
 )
 
 val LocalOrbColors = staticCompositionLocalOf { orbColorsFor(LightColors) }

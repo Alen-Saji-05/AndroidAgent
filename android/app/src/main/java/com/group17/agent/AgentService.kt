@@ -1,6 +1,11 @@
 package com.group17.agent
 
 import com.group17.agent.ui.AgentUiController
+import com.group17.agent.ui.bubble.BubbleController
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.content.Intent
@@ -42,6 +47,8 @@ import java.util.concurrent.TimeUnit
  *  - The agent never reads or acts on this app's own windows.
  *  - No agent gesture may land inside the panel, so an agent tap can never press
  *    "Approve" — only the user's finger can (D15, D28).
+ *  - Same for the floating bubble ([BubbleController]): it hides while a run is
+ *    active, and a gesture that would still hit it is refused.
  */
 class AgentService : AccessibilityService(), Device {
 
@@ -49,6 +56,9 @@ class AgentService : AccessibilityService(), Device {
         @Volatile var instance: AgentService? = null
             private set
         val isRunning get() = instance != null
+        private val _connected = kotlinx.coroutines.flow.MutableStateFlow(false)
+        /** Observable form of [isRunning], so screens update when the service (re)connects. */
+        val connected: kotlinx.coroutines.flow.StateFlow<Boolean> get() = _connected
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -58,13 +68,29 @@ class AgentService : AccessibilityService(), Device {
     @Volatile private var panelRect = Rect()
     @Volatile private var approvalShowing = false
     private var appsCache: List<AppEntry>? = null
+    @Volatile private var bubble: BubbleController? = null
+    private var scope: CoroutineScope? = null
 
-    override fun onServiceConnected() { instance = this }
+    override fun onServiceConnected() {
+        instance = this
+        _connected.value = true
+        val b = BubbleController(this).also { bubble = it }
+        b.sync()
+        scope = MainScope().also { s ->
+            s.launch { AgentUiController.state.collect { b.onState(it) } }
+        }
+    }
+
+    /** The app came to the front: re-read bubble settings and undo a long-press hide. */
+    fun refreshBubble() = main.post { bubble?.appOpened() }
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
     override fun onInterrupt() {}
     override fun onUnbind(intent: Intent?): Boolean {
         instance = null
+        _connected.value = false
         hidePanel()
+        scope?.cancel(); scope = null
+        main.post { bubble?.destroy(); bubble = null }
         return super.onUnbind(intent)
     }
 
@@ -133,6 +159,10 @@ class AgentService : AccessibilityService(), Device {
     }
 
     private fun gesture(x1: Int, y1: Int, x2: Int, y2: Int, ms: Long): Boolean {
+        // The bubble is hidden during runs; if it is somehow still there, never
+        // let the agent touch it (it can open the app and, later, approve steps).
+        val bubbleRect = bubble?.bounds ?: Rect()
+        if (bubbleRect.contains(x1, y1) || bubbleRect.contains(x2, y2)) return false
         val hitsPanel = panelRect.contains(x1, y1) || panelRect.contains(x2, y2)
         if (hitsPanel) {
             // Never let the agent touch "Approve": an injected tap would clear the

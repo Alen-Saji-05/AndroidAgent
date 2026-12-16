@@ -1,45 +1,36 @@
 package com.group17.agent.ui.components
 
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.foundation.clickable
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.group17.agent.ui.theme.LocalOrbColors
+import com.group17.agent.ui.bubble.LivingOrb
 
 /**
- * The in-app mic, drawn as the assistant orb: a layered radial gradient that
- * breathes slowly while idle and swells with the voice level while listening.
- * (The full morphing orb for the floating bubble comes with phase 4; this
- * shares its palette so the two read as the same character.)
+ * The in-app mic, drawn as the agent's living orb (the same character as the
+ * floating bubble). It drifts calmly while idle and swells with the voice
+ * level while listening. [size] includes the halo; the sphere is ~3/4 of it.
  */
 @Composable
 fun OrbButton(
@@ -48,27 +39,30 @@ fun OrbButton(
     enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    size: Dp = 128.dp,
+    size: Dp = 176.dp,
 ) {
-    val colors = LocalOrbColors.current.calm
-    val breathe = rememberInfiniteTransition(label = "breathe")
-    val idle by breathe.animateFloat(
-        initialValue = 0.97f, targetValue = 1.03f,
-        animationSpec = infiniteRepeatable(tween(2400), RepeatMode.Reverse), label = "idle",
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = when {
+            pressed -> 0.92f
+            listening -> 1f + level * 0.12f
+            else -> 1f
+        },
+        animationSpec = spring(dampingRatio = 0.5f, stiffness = 300f), label = "scale",
     )
-    val voice by animateFloatAsState(
-        targetValue = if (listening) 1.04f + level * 0.18f else 1f,
-        animationSpec = spring(dampingRatio = 0.5f, stiffness = 300f), label = "voice",
-    )
-    val scale = if (listening) voice else if (enabled) idle else 1f
+    val energy = when {
+        !enabled -> 0.1f
+        listening -> 0.6f + 0.4f * level
+        else -> 0.4f
+    }
     val alpha = if (enabled) 1f else 0.38f
 
     Box(
         modifier = modifier
             .size(size)
             .scale(scale)
-            .clip(CircleShape)
-            .clickable(enabled = enabled, onClick = onClick)
+            .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)
             .semantics {
                 role = Role.Button
                 contentDescription = if (listening) "Stop listening" else "Speak a command"
@@ -76,26 +70,12 @@ fun OrbButton(
             },
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(Modifier.matchParentSize()) {
-            val r = this.size.minDimension / 2
-            drawCircle(Brush.radialGradient(
-                listOf(colors[0].copy(alpha = alpha), colors[2].copy(alpha = alpha)),
-                center = center, radius = r,
-            ))
-            drawCircle(Brush.radialGradient(
-                listOf(colors[1].copy(alpha = 0.75f * alpha), Color.Transparent),
-                center = Offset(center.x - r * 0.3f, center.y - r * 0.35f), radius = r * 0.9f,
-            ))
-            drawCircle(Brush.radialGradient(
-                listOf(Color.White.copy(alpha = 0.35f * alpha), Color.Transparent),
-                center = Offset(center.x - r * 0.25f, center.y - r * 0.45f), radius = r * 0.45f,
-            ))
-        }
+        LivingOrb(Modifier.size(size), energy = energy, alpha = alpha)
         Icon(
             imageVector = if (listening) Icons.Rounded.Stop else Icons.Rounded.Mic,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onPrimary.copy(alpha = alpha),
-            modifier = Modifier.size(size * 0.32f),
+            tint = Color.White.copy(alpha = 0.92f * alpha),
+            modifier = Modifier.size(size * 0.2f),
         )
     }
 }

@@ -59,6 +59,7 @@ class MainActivity : ComponentActivity() {
                         onOpenAccessibility = ::openAccessibilitySettings,
                         onRequestMic = { micPermission.launch(Manifest.permission.RECORD_AUDIO) },
                         onOpenSettings = { startActivity(Intent(this, SettingsActivity::class.java)) },
+                        onBubbleToggle = vm::setBubbleEnabled,
                         onMessageShown = vm::messageShown,
                     ),
                 )
