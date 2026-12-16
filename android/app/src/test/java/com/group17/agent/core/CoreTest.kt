@@ -189,6 +189,22 @@ class AgentLoopTest {
         assertEquals("done", r.stopped)
     }
 
+    @Test fun plannerOutageMidRunEndsWithErrorNotCrash() {
+        val scripted = Scripted(
+            "operates" to listOf(planOne),
+            "Executor" to listOf("""{"action":"tap","element":"e0"}"""),
+            "Verifier" to listOf("""{"verdict":"progress","confidence":0.5,"reason":"moving"}"""))
+        // The reassess call (planner, mid-run) fails like a Gemini 503.
+        val llm = LlmClient { system, user ->
+            if (system.contains("Execution is underway")) throw LlmException("HTTP 503: high demand")
+            scripted.chatJson(system, user)
+        }
+        val dev = FakeDevice(ArrayDeque(listOf(screenOf("Search", "Home"), screenOf("Typing", "Home"))))
+        val r = loop(llm, dev).run("search")
+        assertEquals("error", r.stopped)
+        assertEquals(1, dev.actions.size)
+    }
+
     @Test fun unreadableScreenStopsClearly() {
         val llm = Scripted("operates" to listOf(planOne))
         val r = loop(llm, FakeDevice(ArrayDeque(listOf(null)))).run("search")

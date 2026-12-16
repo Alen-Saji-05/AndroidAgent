@@ -14,6 +14,7 @@ import com.group17.agent.core.Planner
 import com.group17.agent.core.RunResult
 import com.group17.agent.core.StepRecord
 import com.group17.agent.core.Subgoal
+import com.group17.agent.ui.AgentUiController
 import java.util.concurrent.Executors
 
 /** Runs one task at a time on a worker thread, wiring the core to the service. */
@@ -40,11 +41,16 @@ object AgentRunner {
         if (s.geminiKey.isBlank() || s.groqKey.isBlank()) return "Add your Gemini and Groq API keys in Settings."
 
         val groq = GroqClient(s.groqKey, s.groqModel)
+        var lastError: String? = null
         val listener = object : LoopListener {
             override fun onStatus(text: String) {
-                service.setStatus(text); main.post { observer?.onStatus(text) }
+                if (ERROR_STATUS.any { text.startsWith(it) }) lastError = text
+                service.setStatus(text); AgentUiController.status(text)
+                main.post { observer?.onStatus(text) }
             }
-            override fun onStep(rec: StepRecord) { main.post { observer?.onStep(rec) } }
+            override fun onStep(rec: StepRecord) {
+                AgentUiController.step(rec); main.post { observer?.onStep(rec) }
+            }
             override fun confirm(subgoal: Subgoal) = service.askApproval(subgoal.description)
         }
         val l = AgentLoop(
@@ -54,15 +60,46 @@ object AgentRunner {
             device = service, listener = listener,
         )
         loop = l
+        AgentUiController.runStarted(goal)
         service.showPanel { l.cancelled = true }
         worker.execute {
-            val result = try { l.run(goal) } finally { loop = null }
-            service.setStatus("Finished: ${result.stopped}")
-            main.postDelayed({ service.hidePanel() }, 4000)
+            // A failure anywhere in a run (model outage, a device call) must end
+            // the run with a message, never take the whole app down.
+            val result = try {
+                l.run(goal)
+            } catch (e: Exception) {
+                lastError = e.message ?: e.javaClass.simpleName
+                RunResult(plan = null, steps = AgentUiController.state.value.steps, stopped = "error")
+            } finally {
+                loop = null
+            }
+            val reason = if (result.stopped == "error") friendlyError(lastError) else null
+            service.setStatus(reason ?: "Finished: ${result.stopped}")
+            main.postDelayed({ service.hidePanel(); AgentUiController.collapse() }, 4000)
+            AgentUiController.runFinished(result, reason)
             main.post { observer?.onFinished(result) }
         }
         return null
     }
 
     fun stop() { loop?.cancelled = true }
+
+    private val ERROR_STATUS = listOf("Planning failed:", "Planner error:", "Grounder error:")
+
+    /** Turn a raw model/transport error into one line a user can act on. */
+    fun friendlyError(raw: String?): String {
+        val m = raw.orEmpty()
+        return when {
+            "HTTP 503" in m || "UNAVAILABLE" in m || "high demand" in m ->
+                "The model is busy right now. Try again in a minute."
+            "HTTP 429" in m -> "Model rate limit reached. Wait a bit, then try again."
+            "HTTP 401" in m || "HTTP 403" in m || "API key" in m ->
+                "An API key was rejected. Check your keys in Settings."
+            "HTTP 5" in m -> "The model service had an error. Try again."
+            "request failed" in m || "timeout" in m.lowercase() || "Unable to resolve host" in m ->
+                "Couldn't reach the model. Check your internet connection."
+            m.isBlank() -> "Something went wrong."
+            else -> "Something went wrong: ${m.take(120)}"
+        }
+    }
 }

@@ -140,14 +140,16 @@ class AgentLoop(
                     continue
                 }
                 val note = "grounder claimed done; verifier: ${check.summary()}"
-                val u = timed("reassess") { planner.reassess(plan, before, "(none)", note) }
+                val u = try { timed("reassess") { planner.reassess(plan, before, "(none)", note) } }
+                        catch (e: Exception) { listener.onStatus("Planner error: ${e.message}"); return end(plan, "error") }
                 record(StepRecord(step, active.id, active.description, null, u.kind.value, note, check.verdict.value))
                 continue
             }
 
             if (ground.actions.isEmpty()) {
                 val note = ground.reason.ifBlank { "no groundable action on screen" }
-                val u = timed("reassess") { planner.reassess(plan, before, "(none)", note) }
+                val u = try { timed("reassess") { planner.reassess(plan, before, "(none)", note) } }
+                        catch (e: Exception) { listener.onStatus("Planner error: ${e.message}"); return end(plan, "error") }
                 record(StepRecord(step, active.id, active.description, null, u.kind.value, note))
                 continue
             }
@@ -171,7 +173,8 @@ class AgentLoop(
                     report.summary(), report.verdict.value))
                 continue
             }
-            val u = timed("reassess") { planner.reassess(plan, after, performed, report.summary()) }
+            val u = try { timed("reassess") { planner.reassess(plan, after, performed, report.summary()) } }
+                    catch (e: Exception) { listener.onStatus("Planner error: ${e.message}"); return end(plan, "error") }
             val moved = report.verdict.moved ||
                 (report.verdict == Verdict.UNCERTAIN && report.observation?.changed == true)
             if (u.kind == UpdateKind.RETRY && plan.active === active && moved) active.attempts = 0

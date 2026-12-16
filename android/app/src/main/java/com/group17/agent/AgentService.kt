@@ -1,5 +1,6 @@
 package com.group17.agent
 
+import com.group17.agent.ui.AgentUiController
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.content.Intent
@@ -271,16 +272,21 @@ class AgentService : AccessibilityService(), Device {
             panel?.visibility = View.VISIBLE
             row.visibility = View.VISIBLE
             approvalShowing = true
+            AgentUiController.approvalRequested(question)
             fun finish(ok: Boolean) {
                 answer = ok
                 approvalShowing = false
+                AgentUiController.approvalCleared()
                 row.visibility = View.GONE
                 latch.countDown()
             }
             row.findViewWithTag<Button>("approve").setOnClickListener { finish(true) }
             row.findViewWithTag<Button>("deny").setOnClickListener { finish(false) }
         }
-        latch.await(5, TimeUnit.MINUTES)        // unanswered = denied
+        if (!latch.await(5, TimeUnit.MINUTES)) {  // unanswered = denied
+            main.post { approvalShowing = false; approveRow?.visibility = View.GONE }
+            AgentUiController.approvalCleared()
+        }
         return answer
     }
 

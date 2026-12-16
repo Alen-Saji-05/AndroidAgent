@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Window theme only: the UI itself is themed by Compose (ui/theme/AgentTheme).
+         Light/dark parents avoid a dark flash before the first frame. -->
+    <style name="Theme.Agent" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@android:color/white</item>
+    </style>
+</resources>
