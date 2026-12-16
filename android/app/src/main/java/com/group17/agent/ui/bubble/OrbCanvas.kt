@@ -158,7 +158,8 @@ private fun DrawScope.drawOrb(
 
     val sphere = Path().apply { addOval(androidx.compose.ui.geometry.Rect(center, r)) }
     clipPath(sphere) {
-        drawCircle(core.copy(alpha = alpha), radius = r)
+        // Glass body: a translucent tint, so the colour floats inside clear glass.
+        drawCircle(core.copy(alpha = 0.55f * alpha), radius = r)
         BLOBS.forEachIndexed { i, b ->
             val angle = tau * (spin * b.speed + b.phase)
             val w = sin(tau * (wob * b.wobble + b.phase))
@@ -168,27 +169,55 @@ private fun DrawScope.drawOrb(
             val col = colors[i % colors.size]
             drawCircle(
                 Brush.radialGradient(
-                    listOf(col.copy(alpha = 0.95f * alpha), col.copy(alpha = 0.35f * alpha), Color.Transparent),
+                    listOf(col.copy(alpha = 0.88f * alpha), col.copy(alpha = 0.30f * alpha), Color.Transparent),
                     center = c, radius = br,
                 ),
                 radius = br, center = c, blendMode = BlendMode.Plus,
             )
         }
-        // Glassy highlight and a soft inner shade at the bottom.
+        // Light refracted through the glass gathers at the bottom (a caustic).
         drawCircle(
             Brush.radialGradient(
-                listOf(Color.White.copy(alpha = 0.32f * alpha), Color.Transparent),
-                center = Offset(center.x - r * 0.28f, center.y - r * 0.42f), radius = r * 0.5f,
+                listOf(colors[1].copy(alpha = 0.38f * alpha), Color.Transparent),
+                center = Offset(center.x, center.y + r * 0.62f), radius = r * 0.62f,
+            ),
+            radius = r,
+        )
+        // Glass thickness: clear in the middle, darker towards the edge.
+        drawCircle(
+            Brush.radialGradient(
+                0.70f to Color.Transparent,
+                1.00f to Color.Black.copy(alpha = 0.30f * alpha),
+                center = center, radius = r,
+            ),
+            radius = r,
+        )
+        // A broad soft sheen and a small sharp specular highlight, top left.
+        drawCircle(
+            Brush.radialGradient(
+                listOf(Color.White.copy(alpha = 0.22f * alpha), Color.Transparent),
+                center = Offset(center.x - r * 0.25f, center.y - r * 0.40f), radius = r * 0.55f,
             ),
             radius = r,
         )
         drawCircle(
             Brush.radialGradient(
-                listOf(Color.Transparent, Color.Black.copy(alpha = 0.28f * alpha)),
-                center = Offset(center.x, center.y - r * 0.25f), radius = r * 1.25f,
+                listOf(Color.White.copy(alpha = 0.75f * alpha), Color.White.copy(alpha = 0f)),
+                center = Offset(center.x - r * 0.38f, center.y - r * 0.50f), radius = r * 0.18f,
             ),
-            radius = r,
+            radius = r * 0.18f, center = Offset(center.x - r * 0.38f, center.y - r * 0.50f),
         )
     }
-    drawCircle(Color.White.copy(alpha = 0.22f * alpha), radius = r, style = Stroke(width = 1.dp.toPx()))
+    // Rim: bright where the light hits (top left), fading round the far side.
+    drawCircle(
+        Brush.linearGradient(
+            listOf(Color.White.copy(alpha = 0.80f * alpha), Color.White.copy(alpha = 0.06f * alpha)),
+            start = Offset(center.x - r, center.y - r), end = Offset(center.x + r, center.y + r),
+        ),
+        radius = r, style = Stroke(width = 1.5.dp.toPx()),
+    )
+    drawCircle(
+        colors[0].copy(alpha = 0.30f * alpha),
+        radius = r - 1.5.dp.toPx(), style = Stroke(width = 1.dp.toPx()),
+    )
 }

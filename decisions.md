@@ -37,6 +37,8 @@ Status: **Accepted** (in force) · **Superseded** · **Open** (not yet settled).
 | D27 | Wireless harness: wireless debugging, or `adb tcpip` on hotspot | Accepted |
 | D28 | Agent runs on the phone: AccessibilityService + Kotlin core | Accepted — not yet run on hardware |
 | D30 | Launch only on a whole app name | Accepted |
+| D31 | Summon by the assist gesture, not a wake word | Accepted — wake word added as an option in D32 |
+| D32 | Optional "Hey Agent" wake word (Vosk, offline) | Accepted — exception to "foreground only" |
 
 ---
 
@@ -700,3 +702,71 @@ chat with X" belongs. Both implementations changed together, with regression tes
 Known limit: an app whose label is itself a common word (an app literally called
 "Chat") would still match a subgoal using that word. Telling those apart needs the
 loop's context (which app is already open), not string rules.
+
+---
+
+## D31 — Summon the agent by the phone's assist gesture; no wake word
+
+**Accepted** · 2026-12-17 · amends the redesign brief's "out of scope"
+
+The user wants to call the agent the way Siri or Google Assistant is called. Android
+lets any app be the **default digital assistant** (a public role the user picks in
+Settings > Default apps), and then starts that app on the assist gesture: long-press
+power, swipe up from a bottom corner, or long-press home, depending on the phone. The
+app adds a windowless `AssistActivity` handling `ACTION_ASSIST`; it summons the bubble
+over the current app and starts listening. The heard command still waits for a tap of
+Run (D23), so summoning never runs anything by itself. It does nothing on the lock
+screen. A home-screen card explains the trade-off (it replaces the current assistant
+for that gesture) and opens Android's picker; apps cannot take the role themselves.
+
+**No wake word ("Hey Agent").** Third-party apps can't use the phone's low-power
+hotword hardware (that needs a system-privileged `HotwordDetectionService`), so a
+wake word would mean the mic recording continuously in the background: battery drain
+and the always-listening behaviour that "foreground only" rules out. The assist
+gesture is the user acting, so it stays inside that rule.
+
+Not used: a full `VoiceInteractionService`. It would add screen context and a
+system-drawn session, but needs more surface for no gain here; the bubble is already
+the session UI. Revisit if a phone lists only voice-interaction apps as assistants.
+
+---
+
+## D32 — Optional "Hey Agent" wake word, offline with Vosk
+
+**Accepted** · 2026-12-17 · the user's call; a narrow exception to "foreground only"
+(CLAUDE.md) and amends D31
+
+D31 left out a wake word because it means the mic listening in the background. The
+user decided they want it anyway, knowing the cost. It is built so that cost is
+visible, bounded and opt-in:
+
+- **Off by default.** A home-screen switch, whose text states the cost before it is
+  turned on. A foreground service of type microphone runs only while it is on, with
+  an ongoing notification ("Turn off" in the shade) and the system mic indicator.
+- **Listens only while the phone is in use**: screen on and unlocked, and no voice
+  input or task in progress. It lets go of the mic before the app's own speech
+  recognition starts and takes it back ~1.5 s after.
+- **Summons, never runs.** Hearing "Hey Agent" does exactly what the assist gesture
+  does (D31): the bubble opens, listening. The command still needs a tap of Run (D23),
+  sensitive steps still need Approve (D15). The wake word is input, like voice.
+- **Offline detection, no account.** Vosk (Apache-2.0) runs its small English model
+  on the phone with a grammar of only "hey agent" plus distractors ("hey", "agent",
+  …) and `[unk]`, so only the whole phrase, with every word at confidence ≥ 0.75,
+  wakes it. No audio leaves the phone. The model (~40 MB zip, ~71 MB unpacked) is
+  downloaded once and used only if its SHA-256 matches the pinned value; unzipping
+  refuses entries outside its folder.
+- **Started only from the app on screen**, as Android requires for a microphone
+  service; it does not restart itself after being killed. Opening the app restarts
+  it if switched on.
+
+**Engine.** Porcupine (Picovoice) was built first: lighter on battery and more
+accurate. Its sign-up needs a company email, which the user doesn't have, so it was
+replaced by Vosk, which needs nothing. Costs of Vosk: a continuous (if tiny-grammar)
+recogniser uses more battery than a dedicated wake-word engine and wakes falsely more
+often; false wakes are harmless (they only open the listening bubble). Native code
+for Vosk is ~10 MB per CPU type, so the APK now ships only the ARM builds (`abiFilters`
+arm64-v8a, armeabi-v7a; 34 MB, was 56 MB with all).
+
+New permissions: `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MICROPHONE`,
+`POST_NOTIFICATIONS`. OEM battery savers may stop the service (opening the app
+restarts it).

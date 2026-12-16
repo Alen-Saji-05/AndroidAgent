@@ -8,6 +8,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
+import android.app.KeyguardManager
 import android.content.Intent
 import android.graphics.Path
 import android.graphics.Rect
@@ -73,6 +74,13 @@ class AgentService : AccessibilityService(), Device {
 
     /** The app came to the front: re-read bubble settings and undo a long-press hide. */
     fun refreshBubble() = main.post { bubble?.appOpened() }
+
+    /** The assist gesture (D31): show the bubble and start listening. False if there is no bubble. */
+    fun summonBubble(): Boolean {
+        val b = bubble ?: return false
+        main.post { b.summon() }
+        return true
+    }
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
     override fun onInterrupt() {}
     override fun onUnbind(intent: Intent?): Boolean {
@@ -148,6 +156,8 @@ class AgentService : AccessibilityService(), Device {
     }
 
     private fun gesture(x1: Int, y1: Int, x2: Int, y2: Int, ms: Long): Boolean {
+        // Never act on a locked phone (the bubble also stops the run on lock).
+        if (getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true) return false
         val b = bubble
         val rect = b?.bounds ?: Rect()
         val hits = rect.contains(x1, y1) || rect.contains(x2, y2)

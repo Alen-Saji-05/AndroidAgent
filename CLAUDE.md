@@ -120,7 +120,8 @@ These are project-defining decisions, not preferences — don't design around th
 - **On-device operation.** No cloud-dependent OS-level changes. (Remote LLM inference via
   the Gemini API is in the stack; OS-level cloud dependency is not.)
 - **Foreground only.** The agent acts in response to a user command — no background
-  execution.
+  execution. One opt-in exception: the "Hey Agent" wake word (decisions.md D32) listens
+  while the phone is unlocked, off by default, and only ever opens the listening bubble.
 
 Also out of scope: multi-device / cloud sync.
 

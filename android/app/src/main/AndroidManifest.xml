@@ -3,6 +3,11 @@
 
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Optional "Hey Agent" wake word (D32): a microphone foreground service
+         with its notification, only while the user has it switched on. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- Android 11+ package visibility: needed to find the speech recognizer. -->
     <queries>
@@ -34,6 +39,26 @@
         </activity>
 
         <activity android:name=".SettingsActivity" android:exported="false" />
+
+        <!-- Assist gesture (D31): listed under Settings > Default apps > Digital
+             assistant. Summons the bubble over the current app; no window of its own. -->
+        <activity
+            android:name=".AssistActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.ASSIST" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <service
+            android:name=".WakeWordService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
 
         <!-- The agent's eyes and hands (D18, D28). The user enables it once in
              Settings > Accessibility; Android shows its own strong warning. -->

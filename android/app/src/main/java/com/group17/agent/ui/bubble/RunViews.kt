@@ -31,14 +31,13 @@ import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -73,11 +72,10 @@ import kotlinx.coroutines.delay
 @Composable
 fun RunPill(mode: BubbleMode, run: BubbleState, actions: BubbleActions) {
     val result = run.lastResult.takeIf { mode == BubbleMode.RESULT }
-    Surface(
+    // Floats over a live, unblurred app: the denser glass keeps the text readable.
+    GlassPane(
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        tonalElevation = 6.dp,
-        shadowElevation = 8.dp,
+        density = GlassDensity.Dense,
         modifier = Modifier.fillMaxSize().padding(4.dp),
     ) {
         Row(
@@ -134,7 +132,13 @@ fun RunPill(mode: BubbleMode, run: BubbleState, actions: BubbleActions) {
                 }
             }
             if (result == null) {
-                FilledTonalIconButton(onClick = actions::onStop, modifier = Modifier.size(48.dp)) {
+                FilledTonalIconButton(
+                    onClick = actions::onStop,
+                    modifier = Modifier.size(48.dp),
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
+                    ),
+                ) {
                     Icon(Icons.Rounded.Stop, contentDescription = "Stop the task")
                 }
             }
@@ -148,21 +152,21 @@ private fun stepPrefix(status: String): String =
 
 /** The run's steps so far, in a card above the pill area. The agent keeps working underneath. */
 @Composable
-fun StepsSheet(run: BubbleState, actions: BubbleActions) {
+fun StepsSheet(run: BubbleState, blurred: Boolean, actions: BubbleActions) {
     val maxHeight = (LocalConfiguration.current.screenHeightDp * 0.6f).dp
     val list = rememberLazyListState()
     LaunchedEffect(run.steps.size) { if (run.steps.isNotEmpty()) list.animateScrollToItem(run.steps.size - 1) }
     Box(
         Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.4f))
+            .background(MaterialTheme.colorScheme.scrim.copy(alpha = if (blurred) 0.18f else 0.4f))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() }, indication = null,
                 onClickLabel = "Hide steps", onClick = actions::onHideSteps,
             ),
         contentAlignment = Alignment.BottomCenter,
     ) {
-        ElevatedCard(
+        GlassPane(
             shape = MaterialTheme.shapes.extraLarge,
             modifier = Modifier
                 .padding(16.dp)
@@ -234,7 +238,7 @@ fun ApprovalScreen(question: String, bottomInsetPx: Int, actions: BubbleActions)
     Box(
         Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.6f))
+            .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.5f))
             // Swallow taps: the scrim is not a way to answer.
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
         contentAlignment = Alignment.BottomCenter,
@@ -243,8 +247,11 @@ fun ApprovalScreen(question: String, bottomInsetPx: Int, actions: BubbleActions)
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.padding(bottom = orbBottom),
         ) {
-            ElevatedCard(
+            // Glass with a warning edge. The backdrop is dimmed but deliberately
+            // not blurred: the user should see what the agent is about to act on.
+            GlassPane(
                 shape = MaterialTheme.shapes.extraLarge,
+                edge = MaterialTheme.colorScheme.error,
                 modifier = Modifier
                     .padding(horizontal = 16.dp)
                     .widthIn(max = 480.dp)

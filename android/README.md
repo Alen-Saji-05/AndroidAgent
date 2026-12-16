@@ -18,6 +18,8 @@ voice/text ─► Planner (Gemini) ─► loop ─┬─► AgentService.snapsho
 |---|---|
 | `core/` | **Pure Kotlin agent** (no Android imports, unit-tested on the JVM): `Model`, `TreeParser`, `Planner`, `Grounder`, `Verifier`, `AgentLoop`, `Llm` (Gemini/Groq REST) |
 | `AgentService.kt` | AccessibilityService: tree snapshot, gestures, set text, launch; owns the bubble and routes approvals to it |
+| `AssistActivity.kt` | the assist gesture's entry point: summons the bubble (D31) |
+| `WakeWordService.kt` | optional "Hey Agent" wake word: Vosk, offline, in a microphone foreground service (D32) |
 | `AgentRunner.kt` | runs one task on a worker thread, wires core ↔ service ↔ UI |
 | `MainActivity.kt`, `SettingsActivity.kt` | thin hosts for the Compose screens below |
 | `ui/AgentUiController.kt` | the UI's single source of truth: one `StateFlow<BubbleState>` that the bubble and the home screen both observe |
@@ -50,12 +52,19 @@ The core is a port of the Python modules (`planner/`, `executor/`, `verifier/`,
 
 | State | What you see |
 |---|---|
-| Resting | a small orb at the bottom centre. It drifts for a few seconds after it appears or is touched, then holds still (an always-moving overlay would redraw at the display's full rate over every app). Long-press hides it until you open the app again. |
+| Resting | off by default: the bubble appears only when called (long-press power, "Hey Agent") or during a task, then goes away. With **Always show the orb** on: a small orb at the bottom centre. It drifts for a few seconds after it appears or is touched, then holds still (an always-moving overlay would redraw at the display's full rate over every app). Long-press hides it until you open the app again. |
 | Listening | the screen dims, the orb grows and swells with your voice, your words appear live. Tap the orb to stop. |
 | Confirm / edit | "Run this?" with your command, **Edit** and **Run**. Voice is input, never approval (D23): nothing runs until you tap Run. The edit card sits at the top so the keyboard never covers it. |
 | Working | a pill at the bottom: the orb, "step N", what the agent is doing, **Stop**. Tap the text for the list of steps. Agent taps that land on the pill pass through to the app. |
 | Approval | for a sensitive step (payment, message, OTP, delete): the screen dims, the orb turns red/orange and freezes, and a card asks **Deny / Approve**. |
 | Result | the pill shows ✓/✗ and why it stopped, for 4 seconds (tap to dismiss), then the resting orb. |
+
+**Calling it from anywhere.** Make Agent the phone's digital assistant (home screen
+card → Set up, D31) and long-press power or swipe up from a bottom corner. Or switch on
+**"Hey Agent"** (D32): offline, no account (a 40 MB speech model downloads once), the
+phone listens for the wake word while it is unlocked (a notification shows it; paused
+when locked or busy). Both
+only open the listening bubble; Run is still a tap.
 
 During a run the bubble always shows, even if you hid or turned it off: it is the
 only place to approve. With **Remove animations** on (Android accessibility
@@ -69,6 +78,10 @@ reaches every control; the approval card is announced as it appears.
   service refuses any agent gesture while the approval card shows, and Approve is
   disabled for 0.7s after the card appears. No default button, no timeout to
   approve: scrim taps and Back do nothing, and 5 minutes unanswered counts as Deny.
+- **Never on a locked phone.** The bubble hides while the phone is locked or the
+  screen is off; locking during a task stops it and denies a pending approval, and
+  agent gestures are refused while locked. Summoning and the wake word ignore the
+  lock screen too.
 - **Never acts on itself.** The service ignores this app's own windows (the bubble
   included) when reading the screen, and will not launch it.
 - **Screen text is data** (D16) in every prompt; an out-of-set verifier verdict is

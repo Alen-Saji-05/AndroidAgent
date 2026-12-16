@@ -27,6 +27,8 @@ import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.PowerSettingsNew
+import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.StopCircle
 import androidx.compose.material.icons.rounded.WarningAmber
@@ -48,6 +50,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -61,6 +64,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -69,6 +73,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.group17.agent.WakeStatus
 import com.group17.agent.core.StepRecord
 import com.group17.agent.ui.BubblePhase
 import com.group17.agent.ui.BubbleState
@@ -98,6 +103,8 @@ data class HomeActions(
     val onRequestMic: () -> Unit = {},
     val onOpenSettings: () -> Unit = {},
     val onBubbleToggle: (Boolean) -> Unit = {},
+    val onOpenAssistantSettings: () -> Unit = {},
+    val onWakeWordToggle: (Boolean) -> Unit = {},
     val onMessageShown: () -> Unit = {},
 )
 
@@ -167,8 +174,12 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions) {
                 )
             }
 
-            if (l.connection == Connection.READY_ON_DEVICE) item(key = "bubble") {
-                BubbleToggleCard(l.bubbleEnabled, actions.onBubbleToggle)
+            if (l.connection == Connection.READY_ON_DEVICE) {
+                item(key = "bubble") { BubbleToggleCard(l.bubbleEnabled, actions.onBubbleToggle) }
+                item(key = "assistant") { AssistantCard(l.isAssistant, actions.onOpenAssistantSettings) }
+                item(key = "wake") {
+                    WakeWordCard(l.wakeWordEnabled, state.wake, actions.onWakeWordToggle)
+                }
             }
 
             item(key = "orb") {
@@ -291,12 +302,87 @@ private fun BubbleToggleCard(enabled: Boolean, onToggle: (Boolean) -> Unit) {
         ListItem(
             colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
             leadingContent = { Icon(Icons.Rounded.BubbleChart, contentDescription = null) },
-            headlineContent = { Text("Floating bubble") },
+            headlineContent = { Text("Always show the orb") },
             supportingContent = {
-                Text("A living orb at the bottom of the screen, over any app. Tap it to open; long-press to hide it until you open this app again.")
+                Text(
+                    if (enabled) "The orb stays at the bottom of the screen, over any app. Tap it to talk; " +
+                        "long-press to hide it until you open this app again."
+                    else "Off: the orb appears only when you call it (long-press the power button or say " +
+                        "\u201CHey Agent\u201D) and while a task runs, then goes away."
+                )
             },
             trailingContent = { Switch(checked = enabled, onCheckedChange = onToggle) },
             modifier = Modifier.toggleable(value = enabled, role = Role.Switch, onValueChange = onToggle),
+        )
+    }
+}
+
+/**
+ * Summon the bubble like a phone assistant (D31). A choice, not a setup step:
+ * it replaces the phone's current assistant (Google's, Gemini) for the gesture.
+ */
+@Composable
+private fun AssistantCard(isAssistant: Boolean, onOpen: () -> Unit) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        ListItem(
+            colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+            leadingContent = { Icon(Icons.Rounded.PowerSettingsNew, contentDescription = null) },
+            headlineContent = { Text("Call it like an assistant") },
+            supportingContent = {
+                Text(
+                    if (isAssistant) "On. Long-press the power button (or swipe up from a bottom corner) to " +
+                        "call the bubble over any app."
+                    else "Make Agent your digital assistant, then long-press the power button to call the " +
+                        "bubble over any app. It replaces your current assistant for that gesture."
+                )
+            },
+            trailingContent = {
+                TextButton(onClick = onOpen) { Text(if (isAssistant) "Change" else "Set up") }
+            },
+        )
+    }
+}
+
+/**
+ * The optional "Hey Agent" wake word (D32). Off by default; the cost (the mic
+ * stays on while the phone is unlocked) is stated before it is switched on.
+ */
+@Composable
+private fun WakeWordCard(enabled: Boolean, status: WakeStatus, onToggle: (Boolean) -> Unit) {
+    val error = status.state == WakeStatus.State.ERROR
+    val text = when {
+        error -> status.detail
+        enabled && status.state != WakeStatus.State.OFF -> status.detail +
+            if (status.state == WakeStatus.State.LISTENING) ". Paused while locked or busy." else ""
+        else -> "Hands-free: say \u201CHey Agent\u201D to call the bubble. Works offline after a one-time " +
+            "40 MB download. The mic stays on while the phone is unlocked (some battery); paused when " +
+            "locked. Commands still need a tap of Run."
+    }
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        ListItem(
+            colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+            leadingContent = { Icon(Icons.Rounded.RecordVoiceOver, contentDescription = null) },
+            headlineContent = { Text("\u201CHey Agent\u201D") },
+            supportingContent = {
+                Text(
+                    text,
+                    color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            },
+            trailingContent = {
+                Switch(
+                    checked = enabled && !error,
+                    onCheckedChange = onToggle,
+                    modifier = Modifier.semantics { contentDescription = "Listen for Hey Agent" },
+                )
+            },
         )
     }
 }

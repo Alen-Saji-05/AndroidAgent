@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -34,8 +35,7 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Button
-import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -43,6 +43,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -112,14 +113,28 @@ fun BubbleOverlay(
     run: BubbleState,
     approvalQuestion: String,
     bottomInsetPx: Int,
+    /** The window blurs what's behind it (Android 12+, when the system allows): lighter dim. */
+    backdropBlurred: Boolean,
     actions: BubbleActions,
+) {
+    CompositionLocalProvider(LocalBackdropBlurred provides backdropBlurred) {
+        BubbleContent(mode, transcript, draft, message, messageOpensApp, level, run, approvalQuestion,
+            bottomInsetPx, backdropBlurred, actions)
+    }
+}
+
+@Composable
+private fun BubbleContent(
+    mode: BubbleMode, transcript: String, draft: String, message: String, messageOpensApp: Boolean,
+    level: Float, run: BubbleState, approvalQuestion: String, bottomInsetPx: Int,
+    backdropBlurred: Boolean, actions: BubbleActions,
 ) {
     when (mode) {
         BubbleMode.RESTING -> RestingOrb(actions)
         BubbleMode.WORKING, BubbleMode.RESULT -> RunPill(mode, run, actions)
-        BubbleMode.STEPS -> StepsSheet(run, actions)
+        BubbleMode.STEPS -> StepsSheet(run, backdropBlurred, actions)
         BubbleMode.APPROVAL -> ApprovalScreen(approvalQuestion, bottomInsetPx, actions)
-        else -> Expanded(mode, transcript, draft, message, messageOpensApp, level, bottomInsetPx, actions)
+        else -> Expanded(mode, transcript, draft, message, messageOpensApp, level, bottomInsetPx, backdropBlurred, actions)
     }
 }
 
@@ -163,6 +178,7 @@ private fun Expanded(
     messageOpensApp: Boolean,
     level: Float,
     bottomInsetPx: Int,
+    blurred: Boolean,
     actions: BubbleActions,
 ) {
     val reduceMotion = rememberReduceMotion()
@@ -186,7 +202,8 @@ private fun Expanded(
     Box(
         Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.55f))
+            // Siri-style frosted backdrop: blurred by the window, lightly dimmed.
+            .background(MaterialTheme.colorScheme.scrim.copy(alpha = if (blurred) 0.22f else 0.55f))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() }, indication = null,
                 onClickLabel = "Close", onClick = actions::onDismiss,
@@ -230,7 +247,7 @@ private fun Expanded(
 private fun OrbRow(mode: BubbleMode, orb: Dp, energy: Float, actions: BubbleActions) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         val side = 48.dp
-        FilledTonalIconButton(onClick = actions::onKeyboard, modifier = Modifier.size(side)) {
+        IconButton(onClick = actions::onKeyboard, modifier = Modifier.size(side).glass(CircleShape)) {
             Icon(Icons.Rounded.Keyboard, contentDescription = "Type a command")
         }
         Box(
@@ -268,7 +285,7 @@ private fun ListeningText(transcript: String) {
 
 @Composable
 private fun BubbleCard(content: @Composable () -> Unit) {
-    ElevatedCard(
+    GlassPane(
         shape = MaterialTheme.shapes.extraLarge,
         modifier = Modifier
             .padding(horizontal = 16.dp)

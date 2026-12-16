@@ -5,6 +5,38 @@ Dated, append-only. Newest first. Milestones are summarised in
 
 ---
 
+## 17 December - "Hey Agent" wake word (optional)
+
+Added on the user's request ([D32](decisions.md)), reversing D31's "no wake word": a
+foreground service, off by default, listening only while the phone is unlocked and idle.
+Saying "Hey Agent" opens the listening bubble; Run still needs a tap. First built on
+Porcupine; its sign-up needs a company email, so it now runs on **Vosk** (offline, no
+account; a pinned 40 MB model downloaded once). APK limited to ARM: 34 MB.
+CLAUDE.md's "foreground only" now names this exception.
+
+**Summon-only by default:** at the user's request the resting orb is now off by default
+(home switch "Always show the orb"); the bubble appears only on the power long-press or
+"Hey Agent", and during tasks. Glass style: the orb is a glass sphere, the pill and cards
+are glass panes; full-screen states use real blur where the phone supports it (this phone
+doesn't: `mBlurEnabled=false`, so cards fall back to frosted, mostly opaque glass).
+
+**Security fix found while testing:** the resting bubble showed on the **lock screen**
+(phase 3 bug), so anyone holding a locked phone could tap it and start a run. Now the
+bubble hides while locked or the screen is off; locking during a run stops it and denies a
+pending approval; the service refuses agent gestures while locked. Verified: 0 bubble
+windows on the locked phone.
+
+---
+
+## 17 December - Summon like an assistant
+
+Agent can now be chosen as the phone's digital assistant ([D31](decisions.md)): the
+assist gesture (long-press power, corner swipe) shows the bubble over the current app,
+already listening. Run still needs a tap. No wake word: it would need the mic on all the
+time. Also: phase 6 polish (orb settles when idle: 0 frames per 10 s at rest, was ~1200).
+
+---
+
 ## 17 December - Assistant bubble: voice input, runs and approvals
 
 The floating bubble (UI redesign phases 4-5) is now the app's whole on-phone UI. Tap the

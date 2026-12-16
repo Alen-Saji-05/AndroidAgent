@@ -1,5 +1,7 @@
 package com.group17.agent
 
+import android.os.Build
+import android.content.pm.PackageManager
 import android.Manifest
 import android.content.Intent
 import android.os.Bundle
@@ -43,6 +45,11 @@ class MainActivity : ComponentActivity() {
                 val micPermission = rememberLauncherForActivityResult(
                     ActivityResultContracts.RequestPermission(), vm::onMicPermission,
                 )
+                // The wake word's notification (Android 13+). It runs without it,
+                // but then the user can't see or stop it from the shade.
+                val notifyPermission = rememberLauncherForActivityResult(
+                    ActivityResultContracts.RequestPermission(),
+                ) { vm.setWakeWord(true) }
                 LifecycleResumeEffect(Unit) {
                     vm.refresh()
                     onPauseOrDispose {}
@@ -60,6 +67,20 @@ class MainActivity : ComponentActivity() {
                         onRequestMic = { micPermission.launch(Manifest.permission.RECORD_AUDIO) },
                         onOpenSettings = { startActivity(Intent(this, SettingsActivity::class.java)) },
                         onBubbleToggle = vm::setBubbleEnabled,
+                        onOpenAssistantSettings = ::openAssistantSettings,
+                        onWakeWordToggle = { on ->
+                            when {
+                                !on -> vm.setWakeWord(false)
+                                checkSelfPermission(Manifest.permission.RECORD_AUDIO) !=
+                                    PackageManager.PERMISSION_GRANTED ->
+                                    micPermission.launch(Manifest.permission.RECORD_AUDIO)
+                                Build.VERSION.SDK_INT >= 33 && checkSelfPermission(
+                                    Manifest.permission.POST_NOTIFICATIONS,
+                                ) != PackageManager.PERMISSION_GRANTED ->
+                                    notifyPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                else -> vm.setWakeWord(true)
+                            }
+                        },
                         onMessageShown = vm::messageShown,
                     ),
                 )
@@ -69,5 +90,21 @@ class MainActivity : ComponentActivity() {
 
     private fun openAccessibilitySettings() {
         startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
+    }
+
+    /**
+     * Android's digital-assistant picker (D31). The assistant role can't be
+     * requested by an app: the user chooses it there. Phones differ in which
+     * screen handles which intent, so try the specific one first.
+     */
+    private fun openAssistantSettings() {
+        val tries = listOf(
+            Intent(android.provider.Settings.ACTION_VOICE_INPUT_SETTINGS),
+            Intent(android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS),
+            Intent(android.provider.Settings.ACTION_SETTINGS),
+        )
+        for (i in tries) {
+            if (runCatching { startActivity(i) }.isSuccess) return
+        }
     }
 }

@@ -2,6 +2,7 @@ package com.group17.agent.ui.home
 
 import android.Manifest
 import android.app.Application
+import android.app.role.RoleManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -15,6 +16,8 @@ import com.group17.agent.AgentClient
 import com.group17.agent.AgentRunner
 import com.group17.agent.AgentService
 import com.group17.agent.Settings
+import com.group17.agent.WakeStatus
+import com.group17.agent.WakeWordService
 import com.group17.agent.core.StepRecord
 import com.group17.agent.ui.AgentUiController
 import com.group17.agent.ui.BubbleState
@@ -46,12 +49,20 @@ data class HomeLocal(
     val pcMode: Boolean = false,
     val micGranted: Boolean = false,
     val keysMissing: Boolean = false,
-    val bubbleEnabled: Boolean = true,
+    val bubbleEnabled: Boolean = false,
+    /** Agent is the phone's digital assistant, so the assist gesture summons the bubble (D31). */
+    val isAssistant: Boolean = false,
+    /** "Hey Agent" wake word (D32) switched on. */
+    val wakeWordEnabled: Boolean = false,
     /** A one-shot message for the snackbar (send errors). */
     val message: String? = null,
 )
 
-data class HomeUiState(val local: HomeLocal, val run: BubbleState) {
+data class HomeUiState(
+    val local: HomeLocal,
+    val run: BubbleState,
+    val wake: WakeStatus = WakeStatus(WakeStatus.State.OFF),
+) {
     val canSend get() = local.command.isNotBlank() && !run.running
 }
 
@@ -71,8 +82,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var polling: Job? = null
 
     val state: StateFlow<HomeUiState> =
-        combine(local, AgentUiController.state) { l, r -> HomeUiState(l, r) }
-            .stateIn(viewModelScope, SharingStarted.Eagerly, HomeUiState(local.value, AgentUiController.state.value))
+        combine(local, AgentUiController.state, WakeWordService.status) { l, r, w -> HomeUiState(l, r, w) }
+            .stateIn(
+                viewModelScope, SharingStarted.Eagerly,
+                HomeUiState(local.value, AgentUiController.state.value, WakeWordService.status.value),
+            )
 
     private val ctx get() = getApplication<Application>()
 
@@ -84,6 +98,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // ------------------------------------------------------------- lifecycle
 
+    private fun isAssistant(): Boolean =
+        Build.VERSION.SDK_INT >= 29 &&
+            ctx.getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_ASSISTANT) == true
+
     /** Re-read everything that can change while the app is in the background. */
     fun refresh() {
         val s = Settings(ctx)
@@ -94,9 +112,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     PackageManager.PERMISSION_GRANTED,
                 keysMissing = !s.pcMode && (s.geminiKey.isBlank() || s.groqKey.isBlank()),
                 bubbleEnabled = s.bubbleEnabled,
+                isAssistant = isAssistant(),
+                wakeWordEnabled = s.wakeWordEnabled,
             )
         }
         AgentService.instance?.refreshBubble()
+        // A microphone service may only be started while the app is on screen,
+        // so (re)start the wake word here if it is switched on (D32).
+        if (canRunWakeWord(s)) WakeWordService.start(ctx)
         checkConnection()
     }
 
@@ -118,6 +141,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         Settings(ctx).bubbleEnabled = on
         local.update { it.copy(bubbleEnabled = on) }
         AgentService.instance?.refreshBubble()
+    }
+
+    // ------------------------------------------------------------- wake word
+
+    private fun canRunWakeWord(s: Settings) =
+        s.wakeWordEnabled && !s.pcMode &&
+            ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+
+    /** Switch "Hey Agent" on or off. The caller has asked for the mic permission first. */
+    fun setWakeWord(on: Boolean) {
+        val s = Settings(ctx)
+        s.wakeWordEnabled = on
+        local.update { it.copy(wakeWordEnabled = on) }
+        if (on && canRunWakeWord(s)) WakeWordService.start(ctx) else WakeWordService.stop(ctx)
     }
 
     fun onCommandChange(text: String) = local.update { it.copy(command = text) }
@@ -166,6 +203,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
         }
+        WakeWordService.releaseMic()            // the wake word lets go of the mic first (D32)
         rec.startListening(intent)
         local.update { it.copy(listening = true, level = 0f, hint = "Listening…") }
         AgentUiController.listeningStarted()

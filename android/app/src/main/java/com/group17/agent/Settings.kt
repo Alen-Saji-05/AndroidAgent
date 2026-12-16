@@ -22,10 +22,16 @@ class Settings(context: Context) {
     var groqModel: String
         get() = p.getString("groq_model", "openai/gpt-oss-120b") ?: "openai/gpt-oss-120b"
         set(v) = p.edit().putString("groq_model", v.trim().ifBlank { "openai/gpt-oss-120b" }).apply()
-    /** Show the floating assistant bubble over other apps (on-device mode). */
+    /** Keep the resting orb on screen over other apps. Off (default): the bubble
+     *  appears only when called (assist gesture, "Hey Agent") and during a task. */
     var bubbleEnabled: Boolean
-        get() = p.getBoolean("bubble_enabled", true)
+        get() = p.getBoolean("bubble_enabled", false)
         set(v) = p.edit().putBoolean("bubble_enabled", v).apply()
+
+    /** Listen for "Hey Agent" while the phone is unlocked (D32). Off by default. */
+    var wakeWordEnabled: Boolean
+        get() = p.getBoolean("wake_word_enabled", false)
+        set(v) = p.edit().putBoolean("wake_word_enabled", v).apply()
 
     var llmVerifier: Boolean
         get() = p.getBoolean("llm_verifier", true)

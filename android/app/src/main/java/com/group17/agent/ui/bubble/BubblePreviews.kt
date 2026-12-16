@@ -66,7 +66,7 @@ private fun Overlay(mode: BubbleMode, run: BubbleState = BubbleState(), transcri
         mode = mode, transcript = transcript, draft = transcript,
         message = "Didn't catch that. Tap the orb to try again.", messageOpensApp = false,
         level = 0.5f, run = run, approvalQuestion = "Send the email to test@example.com",
-        bottomInsetPx = 120, actions = NoActions,
+        bottomInsetPx = 120, backdropBlurred = false, actions = NoActions,
     )
 
 @Preview(name = "Orb states", showBackground = true, backgroundColor = 0xFF101014)
