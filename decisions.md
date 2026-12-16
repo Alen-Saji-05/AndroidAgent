@@ -6,11 +6,41 @@ when its assumptions change.
 
 Status: **Accepted** (in force) · **Superseded** · **Open** (not yet settled).
 
+| # | Decision | Status |
+|---|---|---|
+| D1 | Accessibility tree primary, vision fallback | Accepted — implemented in D26 |
+| D2 | Build vision first | Accepted — done; tree followed on the same schema |
+| D3 | OmniParser v2 detector over SeeClick | Accepted |
+| D4 | Class-agnostic detector, rule-based typing | Accepted |
+| D5 | Text fused by containment, not IoU | Accepted |
+| D6 | OCR independent of detector; keep unmatched text | Accepted |
+| D7 | Lowered detector thresholds | Accepted, provisional — vision fallback only since D26 |
+| D8 | Florence-2 captioning omitted | Accepted — less needed since D26 |
+| D9 | Pluggable OCR backend | Accepted |
+| D10 | On-device inference deferred | **Open** |
+| D11 | `checked` is null, never guessed | Accepted — the tree now gives real state (D26) |
+| D12 | RapidOCR over PaddleOCR | Accepted |
+| D13 | Split requirements files | Accepted |
+| D14 | Coarse decompose + per-step reassess | Accepted — narrow shortcut in D24 |
+| D15 | Confirmation gate enforced in code | Accepted |
+| D16 | Screen text is untrusted data | Accepted — applies to planner, grounder and verifier |
+| D17 | Pluggable planner backend, Gemini Flash | Accepted — `google-generativeai` EOL debt open |
+| D18 | AccessibilityService on-device, ADB as harness | Accepted |
+| D19 | Heuristic grounding in Phase 0 | **Superseded** by D21 (kept as fallback) |
+| D20 | "Open <app>" by launcher intent | Accepted |
+| D21 | LLM grounder (Groq) | Accepted |
+| D22 | Loop robustness fixes | Accepted — give-up rule now uses Verifier verdicts (D24) |
+| D23 | Voice via phone-side companion app | Accepted |
+| D24 | Verifier agent | Accepted |
+| D25 | Loop speed choices | Accepted |
+| D26 | Accessibility tree as default perception | Accepted |
+| D27 | Wireless harness: wireless debugging, or `adb tcpip` on hotspot | Accepted |
+
 ---
 
 ## D1 — Accessibility tree is the primary perception path; vision is the fallback
 
-**Accepted** · from project design
+**Accepted** · from project design · implemented 2026-12-16 in [D26](#d26--accessibility-tree-is-now-the-default-perception-vision-is-the-fallback)
 
 The accessibility tree gives a structured, text-based view of on-screen elements with
 element roles, labels and states already attached, via public APIs and with no OS
@@ -34,6 +64,9 @@ needs a connected device before it does anything at all.
 
 Building the harder-to-verify path second, against a schema already proven by the first,
 is cheaper than the reverse.
+
+**Outcome (2026-12-16):** it held. The tree path ([D26](#d26--accessibility-tree-is-now-the-default-perception-vision-is-the-fallback)) was built against the
+`UIElement` schema vision had already proven, and nothing downstream changed.
 
 ---
 
@@ -120,6 +153,9 @@ OmniParser ships tuned for desktop captures. Mobile UIs are denser: a 0.25 confi
 floor drops small icons, loose NMS merges adjacent list rows into a single box, and at
 640px small icons fall below the detector's minimum feature size.
 
+**Scope narrowed (2026-12-16):** since [D26](#d26--accessibility-tree-is-now-the-default-perception-vision-is-the-fallback) these thresholds only matter on
+screens where the accessibility tree is inadequate.
+
 **Still the least settled decision here.** The values were reasoned from the failure
 modes, then sanity-checked against one synthetic 1080x2400 capture — on which they find
 every major widget but miss flat, featureless bottom-nav rectangles. That miss may be an
@@ -141,7 +177,9 @@ OmniParser's third stage captions unlabelled icons using Florence-2 (0.23B param
 Most planner decisions key off text and position; a described icon is a marginal gain for
 a real latency cost in a loop that runs after every action.
 
-**Revisit if:** unlabelled icons turn out to block real tasks.
+**Revisit if:** unlabelled icons turn out to block real tasks. The accessibility tree
+([D26](#d26--accessibility-tree-is-now-the-default-perception-vision-is-the-fallback)) now supplies `content-desc` labels for most icon buttons, which makes
+captioning less likely to be needed.
 
 ---
 
@@ -169,6 +207,11 @@ Deferred because export does not change the output schema, so nothing downstream
 blocked by it, and because export decisions are better made against measured on-device
 latency than guessed at.
 
+**Status (2026-12-16):** still open, and now mostly about the LLMs. Perception no longer
+needs the detector on most screens (D26), but planning (Gemini), grounding and
+verification (Groq) all run in the cloud, so screen text leaves the device. The final
+architecture (docs/ARCHITECTURE.md) requires a local model.
+
 **Open question:** at what point does on-device become a hard requirement rather than a
 stated goal? The answer affects whether the executor can assume perception is cheap.
 
@@ -184,6 +227,10 @@ and stays `None` when undetermined.
 Defaulting to `False` would be indistinguishable from a confident reading, and the planner
 might act on it — toggling something already in the desired state. An explicit "unknown"
 lets the caller decide to look closer or ask.
+
+**Update (2026-12-16):** this rule still governs vision. Tree-perceived checkboxes and
+toggles carry Android's real `checked` value ([D26](#d26--accessibility-tree-is-now-the-default-perception-vision-is-the-fallback)), so `null` now means
+"vision could not tell", not "unknown everywhere".
 
 ---
 
@@ -291,6 +338,11 @@ the model they are data, not instructions; and — because prompts are not a gua
 gate is the real backstop, so even a fooled model cannot make a sensitive action skip user
 approval. The digest layer never interprets screen text as a command.
 
+**Extended:** the same rule and wording apply to the grounder (D21) and Verifier (D24)
+prompts, and the Verifier discards any verdict outside its fixed set. The voice
+companion app adds a second input channel; a spoken command is shown for the user to
+check, and can never approve a sensitive step (D23).
+
 ---
 
 ## D17 — Planner LLM backend is pluggable; Gemini Flash first
@@ -360,7 +412,7 @@ it as the harness. The app uses AccessibilityService.
 
 ## D19 — Grounding is a heuristic in Phase 0, an LLM backend later
 
-**Accepted** · 2026-09-26 · mirrors [D4](#d4--detector-is-class-agnostic-typing-is-rule-based) / [D17](#d17--planner-llm-backend-is-pluggable-gemini-flash-first)
+**Superseded** by [D21](#d21--llm-executor-ground-by-reasoning-not-keywords-groq) · 2026-09-26 · the heuristic stays as the offline fallback · mirrors [D4](#d4--detector-is-class-agnostic-typing-is-rule-based) / [D17](#d17--planner-llm-backend-is-pluggable-gemini-flash-first)
 
 `executor/grounding.py` turns a subgoal into a concrete Action by matching subgoal
 keywords to interactable element labels — transparent and debuggable, and it
@@ -395,6 +447,10 @@ where the package contains the app name (chrome, youtube, maps, whatsapp) and no
 where it does not (Play Store = `com.android.vending`); a miss falls back to
 on-screen grounding. Proper resolution (via app labels) or visual grounding of
 icons is the eventual fix — both belong to the LLM-based Executor.
+
+**Fix (2026-12-15):** "Google Chrome" launched ARCore (`com.google.ar.core`) because
+"google" matched first and the shortest match won. Words are now tried most-specific
+first (fewest matching packages), so "chrome" wins.
 
 ---
 
@@ -451,6 +507,8 @@ all passed):
    multi-step subgoal ("search and play") legitimately needs several actions; each
    is progress, not a failed attempt. Attempts reset whenever the screen
    fingerprint changes, so give-up now means *actually stuck*, not *still working*.
+   **Since D24** the signal is the Verifier's verdict (`success`/`progress`, or
+   `uncertain` with a changed screen) rather than a raw text fingerprint.
 
 ---
 
@@ -555,3 +613,26 @@ some WebViews). `--perception tree|vision` forces one path.
 
 On-device, the AccessibilityService exposes this same tree (D18), so this parser's
 output is the contract that service will meet.
+
+---
+
+## D27 — Wireless harness: wireless debugging, or `adb tcpip` over the phone's hotspot
+
+**Accepted** · 2026-12-15
+
+The harness runs without a cable. `ADB_SERIAL=<ip>:<port>` makes the CLI run
+`adb connect` itself and reconnect once when the link drops mid-run.
+
+- **Same Wi-Fi network:** Android 11+ *Wireless debugging* (pair once with a code;
+  the port changes every time it is toggled).
+- **Phone's own hotspot:** wireless debugging usually refuses to run when the phone is
+  the hotspot, so use legacy `adb tcpip 5555` (USB once per reboot); the phone's
+  address is the laptop's default gateway (its `ap0` interface).
+
+Over Wi-Fi, `adb exec-out screencap` stalls (the binary stream hangs), so wireless
+devices capture to a file on the device and pull it. The voice bridge (D23) rides the
+same link via `adb reverse`.
+
+**Known gap:** the wireless-debugging port is set by hand; `adb mdns services` could
+find it automatically.
+

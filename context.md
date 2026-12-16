@@ -88,10 +88,10 @@ Takes a command like *"Book a cab to the airport"* and:
 | OS / dev env | Ubuntu 22.04, Windows 11 |
 | IDEs | Android Studio, VS Code |
 | Languages | Kotlin, Java, Python |
-| Android | Android SDK, ADB, Gradle, Accessibility Service, UIAutomator |
+| Android | Android SDK 34, ADB (USB / wireless), Gradle 8.7, Accessibility Service, UIAutomator; companion app in Kotlin |
 | ML | PyTorch, OpenCV, ultralytics (YOLOv8) |
-| Perception | OmniParser v2 icon detector, RapidOCR + ONNX (dev) / ML Kit (on-device) |
-| LLM | Gemini API / Llama |
+| Perception | Accessibility tree via `uiautomator dump` (primary); OmniParser v2 icon detector + RapidOCR/ONNX (vision fallback); ML Kit (on-device OCR, planned) |
+| LLM | Gemini Flash (planner), Groq `gpt-oss-120b` (grounder + verifier); on-device Llama/Gemma is the target |
 | Storage | SQLite / Room |
 | VCS | Git & GitHub |
 
@@ -103,41 +103,57 @@ Refined from the abstract during implementation:
   enough to detach a label from its own button. ([D12](decisions.md))
 - **ML Kit** remains the intended on-device OCR; the backend is pluggable so the swap is
   one file. ([D9](decisions.md))
+- **Two LLM providers, both pluggable.** Gemini Flash plans; Groq grounds and verifies,
+  because it answers in under a second and those calls run every step.
+  ([D17](decisions.md), [D21](decisions.md), [D24](decisions.md))
+- **ADB is the dev harness, not the shipped executor.** An app cannot ADB itself; the
+  on-device agent will act through AccessibilityService. ([D18](decisions.md))
 
 ## Implementation Status
 
 | Component | Status |
 |---|---|
-| Screen perception — vision path | **Built, verified end-to-end** ([perception/](perception/README.md)) |
-| Screen perception — accessibility tree | **Built, default** — `uiautomator dump` parsed to the same element schema; vision is the fallback (D26) |
-| Planner agent | **Built** (decompose + reassess); no control loop yet ([planner/](planner/README.md)) |
-| Executor agent | **Working over ADB** (USB, wireless debugging, or phone hotspot) — control loop + LLM grounder (Groq) drives real multi-step tasks ([executor/](executor/README.md)); on-device (AccessibilityService) pending |
-| Voice input | **Working** — companion app does speech recognition on the phone and sends the command to the PC agent ([android/](android/README.md), D23) |
-| Verifier agent | **Built** — deterministic checks + LLM verdict after every action ([verifier/](verifier/README.md), D24) |
+| Screen perception — accessibility tree | **Built, default** — `uiautomator dump` parsed to the element schema, ~2.4s/screen, real checked/enabled state ([perception/](perception/README.md), D26) |
+| Screen perception — vision | **Built, fallback** — detector + OCR when the tree is missing or poorly labelled, ~6s/screen on CPU (D25) |
+| Planner agent | **Built** — decompose once, reassess per step, confirmation gate enforced in code ([planner/](planner/README.md), D14–D15) |
+| Executor agent | **Working over ADB** (USB, wireless debugging, or phone hotspot) — LLM grounder (Groq) with keyword fallback ([executor/](executor/README.md)); on-device AccessibilityService pending |
+| Verifier agent | **Built** — deterministic checks + LLM verdict after every action; confident success skips the planner ([verifier/](verifier/README.md), D24) |
+| Voice input | **Working** — companion app recognises speech on the phone, sends it to the PC agent over `adb reverse` ([android/](android/README.md), D23) |
+| Logging | Per-step transcript (`StepRecord`) with verifier verdicts and per-stage timings; no replay tool yet |
 | Shared state / memory | Not started |
-| Android app | Companion app (voice only); on-device agent not started |
+| Android app (on-device agent) | Companion app only (voice); on-device agent not started |
+| Evaluation | Not started — needed for a paper (task suite, success rate, latency) |
 
-The vision path takes a screenshot and emits JSON describing every detected UI element
-(type, text, bounds, tap centre, interactability). It runs standalone on a dev machine —
-no device or ADB required — which is what makes the rest testable before hardware is in
-the loop.
+**Verified on hardware:** "open chrome and search for pizza/weather", "open spotify and
+search for kendrick lamar", "open spotify and play the song tv off" — over USB, wireless
+debugging and the phone's hotspot, typed or spoken. The latest run read every screen
+from the accessibility tree and the Verifier confirmed each action.
 
-Verified against a 1080x2400 capture: all major widgets detected, every label correctly
-fused to its control, 39 tests passing.
+**Speed.** One screen read per step, tree-first perception, and a planner shortcut on
+confident verifier success bring a short task to an estimated ~20s (a 3-step task:
+plan ~4.5s, three tree reads ~7s, two grounder + two verifier calls ~4s, settling).
+Measure it with the `time:` line the CLI now prints. A slow network dominates
+everything else — one run took 6–7 minutes waiting on model calls.
 
-**Caveats worth carrying forward.** The only fixture so far is *synthetic* (drawn with
-OpenCV), so every threshold is tuned against an artificial screen. Cold-run latency is
-~9s on CPU — fine for development, far too slow for a loop that perceives after every
-action. Neither blocks the next component; both block a usable product.
+**Caveats worth carrying forward.**
+- Planning and grounding use **cloud models**; the on-device goal (no screen data
+  leaving the phone) needs a local model. Free-tier Gemini may use prompts for training.
+- **No evaluation yet**: success rates come from a handful of demo tasks, not a suite.
+- Vision thresholds are still tuned on one synthetic and one real screenshot (D7).
+- `google-generativeai` is end-of-life; migrate to `google-genai` (D17).
 
 ### Running it
 
-```bash
-.venv/Scripts/python.exe -m perception.cli screen.png -o out.json --overlay out.png
+```powershell
+.\agent.ps1 "open chrome and search for pizza"          # typed command
 ```
 
-Setup is in the [README](README.md#quick-start); the module reference is
-[perception/README.md](perception/README.md).
+```powershell
+.venv\Scripts\python.exe -m executor.server             # voice, via the Agent app
+```
+
+Setup (venv, weights, keys, wireless ADB) is in the [README](README.md#quick-start) and
+[executor/README.md](executor/README.md).
 
 See [log.md](log.md) for the work log, [history.md](history.md) for how the project got
 here, and [decisions.md](decisions.md) for why things are the way they are.
