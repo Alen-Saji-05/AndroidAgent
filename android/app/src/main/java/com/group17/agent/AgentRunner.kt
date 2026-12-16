@@ -45,7 +45,7 @@ object AgentRunner {
         val listener = object : LoopListener {
             override fun onStatus(text: String) {
                 if (ERROR_STATUS.any { text.startsWith(it) }) lastError = text
-                service.setStatus(text); AgentUiController.status(text)
+                AgentUiController.status(text)
                 main.post { observer?.onStatus(text) }
             }
             override fun onStep(rec: StepRecord) {
@@ -60,8 +60,7 @@ object AgentRunner {
             device = service, listener = listener,
         )
         loop = l
-        AgentUiController.runStarted(goal)
-        service.showPanel { l.cancelled = true }
+        AgentUiController.runStarted(goal)       // the bubble shows the run, Stop → stop()
         worker.execute {
             // A failure anywhere in a run (model outage, a device call) must end
             // the run with a message, never take the whole app down.
@@ -74,8 +73,7 @@ object AgentRunner {
                 loop = null
             }
             val reason = if (result.stopped == "error") friendlyError(lastError) else null
-            service.setStatus(reason ?: "Finished: ${result.stopped}")
-            main.postDelayed({ service.hidePanel(); AgentUiController.collapse() }, 4000)
+            main.postDelayed({ AgentUiController.collapse() }, RESULT_SHOWN_MS)
             AgentUiController.runFinished(result, reason)
             main.post { observer?.onFinished(result) }
         }
@@ -83,6 +81,9 @@ object AgentRunner {
     }
 
     fun stop() { loop?.cancelled = true }
+
+    /** How long the bubble shows a run's result before going back to the orb. */
+    private const val RESULT_SHOWN_MS = 4000L
 
     private val ERROR_STATUS = listOf("Planning failed:", "Planner error:", "Grounder error:")
 

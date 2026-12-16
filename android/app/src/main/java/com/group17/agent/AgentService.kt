@@ -9,24 +9,17 @@ import kotlinx.coroutines.launch
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.content.Intent
-import android.graphics.Color
 import android.graphics.Path
-import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.DisplayMetrics
-import android.view.Gravity
-import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
-import android.widget.Button
-import android.widget.LinearLayout
-import android.widget.TextView
 import com.group17.agent.core.Action
 import com.group17.agent.core.AppEntry
 import com.group17.agent.core.Bounds
@@ -42,17 +35,19 @@ import java.util.concurrent.TimeUnit
  * of the app in front, performs gestures, sets text, launches apps — all through
  * public accessibility APIs, no root, no OS changes.
  *
- * It also owns the floating panel (an accessibility overlay) that shows progress
- * and asks the user to approve sensitive steps. Safety rules enforced here:
+ * It also owns the floating bubble ([BubbleController], an accessibility
+ * overlay) that takes commands, shows progress and asks the user to approve
+ * sensitive steps. Safety rules enforced here:
  *  - The agent never reads or acts on this app's own windows.
- *  - No agent gesture may land inside the panel, so an agent tap can never press
- *    "Approve" — only the user's finger can (D15, D28).
- *  - Same for the floating bubble ([BubbleController]): it hides while a run is
- *    active, and a gesture that would still hit it is refused.
+ *  - No agent gesture may land on the bubble's approval card, so an agent tap
+ *    can never press "Approve": only the user's finger can (D15, D28). Other
+ *    gestures that hit the run pill pass through it to the app underneath.
  */
 class AgentService : AccessibilityService(), Device {
 
     companion object {
+        /** Time for the window manager to apply pass-through before a gesture. */
+        private const val PASS_THROUGH_SETTLE_MS = 80L
         @Volatile var instance: AgentService? = null
             private set
         val isRunning get() = instance != null
@@ -62,11 +57,6 @@ class AgentService : AccessibilityService(), Device {
     }
 
     private val main = Handler(Looper.getMainLooper())
-    private var panel: LinearLayout? = null
-    private var statusView: TextView? = null
-    private var approveRow: LinearLayout? = null
-    @Volatile private var panelRect = Rect()
-    @Volatile private var approvalShowing = false
     private var appsCache: List<AppEntry>? = null
     @Volatile private var bubble: BubbleController? = null
     private var scope: CoroutineScope? = null
@@ -88,7 +78,6 @@ class AgentService : AccessibilityService(), Device {
     override fun onUnbind(intent: Intent?): Boolean {
         instance = null
         _connected.value = false
-        hidePanel()
         scope?.cancel(); scope = null
         main.post { bubble?.destroy(); bubble = null }
         return super.onUnbind(intent)
@@ -159,19 +148,25 @@ class AgentService : AccessibilityService(), Device {
     }
 
     private fun gesture(x1: Int, y1: Int, x2: Int, y2: Int, ms: Long): Boolean {
-        // The bubble is hidden during runs; if it is somehow still there, never
-        // let the agent touch it (it can open the app and, later, approve steps).
-        val bubbleRect = bubble?.bounds ?: Rect()
-        if (bubbleRect.contains(x1, y1) || bubbleRect.contains(x2, y2)) return false
-        val hitsPanel = panelRect.contains(x1, y1) || panelRect.contains(x2, y2)
-        if (hitsPanel) {
-            // Never let the agent touch "Approve": an injected tap would clear the
-            // confirmation gate without the user. (The agent thread is blocked
-            // while approval is pending, so this is a second line of defence.)
-            if (approvalShowing) return false
-            setPanelVisible(false)           // let the tap reach the app underneath
-        }
-        try { return dispatch(x1, y1, x2, y2, ms) } finally { if (hitsPanel) setPanelVisible(true) }
+        val b = bubble
+        val rect = b?.bounds ?: Rect()
+        val hits = rect.contains(x1, y1) || rect.contains(x2, y2)
+        if (!hits) return dispatch(x1, y1, x2, y2, ms)
+        // Never let the agent touch the approval card: an injected tap would clear
+        // the confirmation gate without the user. (The agent thread is blocked
+        // while approval is pending, so this is a second line of defence.)
+        if (b == null || b.blocksAgent) return false
+        // Otherwise let this one gesture through the bubble to the app underneath.
+        onMain { b.setPassThrough(true) }
+        sleep(PASS_THROUGH_SETTLE_MS)
+        try { return dispatch(x1, y1, x2, y2, ms) } finally { onMain { b.setPassThrough(false) } }
+    }
+
+    /** Run [f] on the main thread and wait for it (agent thread only). */
+    private fun onMain(f: () -> Unit) {
+        val latch = CountDownLatch(1)
+        main.post { try { f() } finally { latch.countDown() } }
+        latch.await(1, TimeUnit.SECONDS)
     }
 
     private fun dispatch(x1: Int, y1: Int, x2: Int, y2: Int, ms: Long): Boolean {
@@ -246,82 +241,25 @@ class AgentService : AccessibilityService(), Device {
     override fun goHome() { performGlobalAction(GLOBAL_ACTION_HOME) }
     override fun sleep(ms: Long) { Thread.sleep(ms) }
 
-    // ----------------------------------------------------------------- panel
+    // -------------------------------------------------------------- approval
 
-    fun showPanel(onStop: () -> Unit) = main.post {
-        if (panel != null) return@post
-        val pad = (12 * resources.displayMetrics.density).toInt()
-        val status = TextView(this).apply {
-            setTextColor(Color.WHITE); textSize = 13f
-            maxWidth = (resources.displayMetrics.widthPixels * 0.55).toInt()
-        }
-        val approve = Button(this).apply { text = "Approve" }
-        val deny = Button(this).apply { text = "Deny" }
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            visibility = View.GONE
-            addView(approve); addView(deny)
-        }
-        val stop = Button(this).apply { text = "Stop"; setOnClickListener { onStop() } }
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.parseColor("#E6202124"))
-            setPadding(pad, pad, pad, pad)
-            addView(status); addView(row); addView(stop)
-        }
-        val lp = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT,
-        ).apply { gravity = Gravity.CENTER_VERTICAL or Gravity.END }
-        (getSystemService(WINDOW_SERVICE) as WindowManager).addView(box, lp)
-        box.viewTreeObserver.addOnGlobalLayoutListener {
-            val loc = IntArray(2).also { box.getLocationOnScreen(it) }
-            panelRect = Rect(loc[0], loc[1], loc[0] + box.width, loc[1] + box.height)
-        }
-        panel = box; statusView = status; approveRow = row
-        approve.tag = "approve"; deny.tag = "deny"
-    }
-
-    private fun setPanelVisible(visible: Boolean) {
-        val latch = CountDownLatch(1)
-        main.post { panel?.visibility = if (visible) View.VISIBLE else View.GONE; latch.countDown() }
-        latch.await(1, TimeUnit.SECONDS)
-        if (!visible) sleep(150)             // let the window shrink before touching
-    }
-
-    fun setStatus(text: String) = main.post { statusView?.text = text }
-
-    /** Ask the user; blocks the calling (agent) thread until they tap a button. */
+    /**
+     * Ask the user to approve a sensitive step; blocks the calling (agent)
+     * thread until they tap Approve or Deny on the bubble. Unanswered within
+     * five minutes, or if the bubble can't be shown, counts as denied.
+     */
     fun askApproval(question: String): Boolean {
         val latch = CountDownLatch(1)
-        var answer = false
+        val answer = java.util.concurrent.atomic.AtomicBoolean(false)
         main.post {
-            val row = approveRow ?: run { latch.countDown(); return@post }
-            statusView?.text = "⚠ Approve this step?\n$question"
-            panel?.visibility = View.VISIBLE
-            row.visibility = View.VISIBLE
-            approvalShowing = true
-            AgentUiController.approvalRequested(question)
-            fun finish(ok: Boolean) {
-                answer = ok
-                approvalShowing = false
-                AgentUiController.approvalCleared()
-                row.visibility = View.GONE
-                latch.countDown()
-            }
-            row.findViewWithTag<Button>("approve").setOnClickListener { finish(true) }
-            row.findViewWithTag<Button>("deny").setOnClickListener { finish(false) }
+            val b = bubble
+            if (b == null) { latch.countDown(); return@post }
+            b.requestApproval(question) { ok -> answer.set(ok); latch.countDown() }
         }
-        if (!latch.await(5, TimeUnit.MINUTES)) {  // unanswered = denied
-            main.post { approvalShowing = false; approveRow?.visibility = View.GONE }
-            AgentUiController.approvalCleared()
+        if (!latch.await(5, TimeUnit.MINUTES)) {
+            main.post { bubble?.cancelApproval() }
+            return false
         }
-        return answer
-    }
-
-    fun hidePanel() = main.post {
-        panel?.let { (getSystemService(WINDOW_SERVICE) as WindowManager).removeView(it) }
-        panel = null; statusView = null; approveRow = null; panelRect = Rect()
+        return answer.get()
     }
 }

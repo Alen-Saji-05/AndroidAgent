@@ -318,7 +318,7 @@ private fun ApprovalNotice(question: String, onPc: Boolean) {
                 Text("Approval needed", style = MaterialTheme.typography.titleMedium)
                 Text(question, style = MaterialTheme.typography.bodyMedium)   // plain text: untrusted (D16)
                 Text(
-                    if (onPc) "Approve or deny it on the PC." else "Approve or deny it in the floating panel.",
+                    if (onPc) "Approve or deny it on the PC." else "Approve or deny it in the bubble at the bottom of the screen.",
                     style = MaterialTheme.typography.bodySmall,
                 )
             }

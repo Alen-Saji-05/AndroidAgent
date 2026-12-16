@@ -81,48 +81,55 @@ def best_match(subgoal_desc: str, screen: "ScreenState", *, threshold: float = 0
 
 
 _OPEN_HINT = re.compile(r"^\s*(?:open|launch|start|go to)\s+(.+)", re.I)
-# Words to ignore when picking the app name out of "open the X app on my phone".
-_LAUNCH_STOP = {
-    "the", "a", "an", "app", "application", "on", "my", "device", "phone",
-    "screen", "please", "up", "to", "for", "and", "then", "in", "using", "with",
+# Package parts that name a vendor or a namespace, never a specific app.
+_PKG_GENERIC = {
+    "com", "org", "net", "io", "co", "in", "app", "apps", "android", "mobile",
+    "google", "samsung", "sec", "microsoft", "miui", "xiaomi", "oneplus", "nothing",
 }
+# The longest run of subgoal words that can spell one app name ("play store").
+_MAX_NAME_WORDS = 4
 
 
 def resolve_launch(desc: str, packages: list[str]) -> Optional[LaunchApp]:
     """If the subgoal is 'open/launch <app>', map <app> to an installed package.
 
-    Substring-matches the app word against package names, which works for apps
-    whose package contains their name (chrome, youtube, maps, whatsapp) and not
-    for those where it does not (Play Store = com.android.vending). On a miss it
-    returns None and the loop falls back to on-screen grounding. See D20.
+    Only a WHOLE app name counts (D20): some run of words in the subgoal must
+    equal a whole part of the package name ("whatsapp" in com.whatsapp, "maps"
+    in com.google.android.apps.maps; trailing digits allowed, as in camera2).
+    A word that merely occurs inside a part does not, so "Open the chat with
+    Allen" is an on-screen step, not a launch of com.openai.chatgpt. Apps whose
+    package does not carry their name (Play Store = com.android.vending) are
+    missed; the loop then grounds the step on screen. Mirrors the on-device
+    Grounder.resolveLaunch, which matches labels instead.
     """
     m = _OPEN_HINT.search(desc)
     if not m:
         return None
     tail = re.split(r"\b(?:and|then)\b", m.group(1), maxsplit=1)[0]
-    words = [w for w in re.findall(r"[a-z0-9]+", tail.lower()) if w not in _LAUNCH_STOP]
+    words = re.findall(r"[a-z0-9]+", tail.lower())
     if not words:
         return None
 
-    norm = [re.sub(r"[^a-z0-9]", "", p.lower()) for p in packages]
-    # Candidate keys: each word, and the whole phrase joined ("play store"->"playstore").
-    def hits(key: str) -> list[str]:
-        return [packages[i] for i, p in enumerate(norm) if key in p]
+    # Every spelling of every contiguous run of words: "google chrome" ->
+    # {google, chrome, googlechrome}.
+    spans = {"".join(words[i:j + 1])
+             for i in range(len(words))
+             for j in range(i, min(len(words), i + _MAX_NAME_WORDS))}
 
-    # Single words: most specific first (fewest matching packages), so "google
-    # chrome" tries "chrome" (1 hit) before "google" (dozens, e.g. com.google.ar.core).
-    candidates = sorted((w for w in words if len(w) >= 3),
-                        key=lambda w: len(hits(w)) or float("inf"))
-    if len(words) > 1:
-        candidates.insert(0, "".join(words))  # try the specific multi-word name first
-
-    for key in candidates:
-        matches = hits(key)
-        if matches:
-            best = min(matches, key=len)  # shortest package = least likely a variant
-            log.debug("launch %r -> %s (key %r)", tail.strip(), best, key)
-            return LaunchApp(best)
-    return None
+    best: Optional[tuple[int, int, str]] = None   # (-name length, package length, package)
+    for pkg in packages:
+        for part in pkg.lower().split("."):
+            if part in _PKG_GENERIC:
+                continue
+            name = part.rstrip("0123456789") or part
+            if name in spans:
+                key = (-len(name), len(pkg), pkg)    # longest name, then shortest package
+                if best is None or key < best:
+                    best = key
+    if best is None:
+        return None
+    log.debug("launch %r -> %s", tail.strip(), best[2])
+    return LaunchApp(best[2])
 
 
 def _extract_type_target(desc: str) -> Optional[str]:

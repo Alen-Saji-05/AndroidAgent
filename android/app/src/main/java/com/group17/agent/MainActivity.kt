@@ -26,7 +26,7 @@ import com.group17.agent.ui.theme.AgentTheme
  * Compose + Material 3 (ui/home).
  *
  * By default the whole agent runs on the phone (D28): AgentService reads the
- * screen and acts, sensitive steps are approved in its floating panel. In PC
+ * screen and acts, sensitive steps are approved in the floating bubble. In PC
  * mode (Settings) the command goes to the Python harness instead, and approval
  * stays on the PC terminal.
  */

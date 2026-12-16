@@ -128,6 +128,21 @@ class TestLaunchResolution:
     def test_non_open_subgoal_is_not_a_launch(self):
         assert grounding.resolve_launch("Tap the confirm button", _PKGS) is None
 
+    def test_needs_a_whole_app_name_not_a_word_inside_one(self):
+        # Regression: "Open the chat with ..." launched ChatGPT mid-WhatsApp task.
+        pkgs = _PKGS + ["com.openai.chatgpt", "com.google.android.apps.messaging",
+                        "org.thoughtcrime.securesms", "com.android.camera2"]
+        assert grounding.resolve_launch("Open WhatsApp", pkgs) == LaunchApp("com.whatsapp")
+        assert grounding.resolve_launch(
+            "Open the WhatsApp chat with Allen Isaac", pkgs) == LaunchApp("com.whatsapp")
+        assert grounding.resolve_launch("Open ChatGPT", pkgs) == LaunchApp("com.openai.chatgpt")
+        assert grounding.resolve_launch("Open the camera", pkgs) == LaunchApp("com.android.camera2")
+        for desc in ("Open the chat with Allen Isaac", "Go to the chat with Allen Isaac",
+                     "Open a new chat", "Open the message box",
+                     "Start a new message to Allen Isaac",
+                     "Open the search bar and search for Allen Isaac"):
+            assert grounding.resolve_launch(desc, pkgs) is None, desc
+
     def test_unknown_app_returns_none(self):
         # Play Store's package (com.android.vending) does not contain "playstore"
         assert grounding.resolve_launch("Open the Play Store", _PKGS) is None

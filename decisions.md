@@ -27,7 +27,7 @@ Status: **Accepted** (in force) · **Superseded** · **Open** (not yet settled).
 | D17 | Pluggable planner backend, Gemini Flash | Accepted — `google-generativeai` EOL debt open |
 | D18 | AccessibilityService on-device, ADB as harness | Accepted — implemented in D28 |
 | D19 | Heuristic grounding in Phase 0 | **Superseded** by D21 (kept as fallback) |
-| D20 | "Open <app>" by launcher intent | Accepted |
+| D20 | "Open <app>" by launcher intent | Accepted — whole app names only (D30) |
 | D21 | LLM grounder (Groq) | Accepted |
 | D22 | Loop robustness fixes | Accepted — give-up rule now uses Verifier verdicts (D24) |
 | D23 | Voice via phone-side companion app | Accepted — approval moved to the phone in D28 |
@@ -36,6 +36,7 @@ Status: **Accepted** (in force) · **Superseded** · **Open** (not yet settled).
 | D26 | Accessibility tree as default perception | Accepted |
 | D27 | Wireless harness: wireless debugging, or `adb tcpip` on hotspot | Accepted |
 | D28 | Agent runs on the phone: AccessibilityService + Kotlin core | Accepted — not yet run on hardware |
+| D30 | Launch only on a whole app name | Accepted |
 
 ---
 
@@ -675,3 +676,27 @@ HTTPS.
 **Not yet verified on hardware** at the time of writing: the build installs and the
 18 core tests pass; a full on-device task needs the keys and the service enabled by
 the user.
+
+---
+
+## D30 — "Open <x>" launches an app only when <x> is a whole app name
+
+**Accepted** · 2026-12-16 · amends D20
+
+A WhatsApp message task sometimes opened ChatGPT and failed. The planner's second
+subgoal was phrased "Open the chat with Allen Isaac"; the launch shortcut (D20) took
+any "open/launch/start/go to" subgoal, and its fallback launched the app with the
+fewest labels or packages containing any single word, so "chat" matched **Chat**GPT.
+The same rule sent "Open the message box" to Messages and "Open the search bar…" to
+Chrome. Reproduced with the real code against the phone's app list.
+
+Now a launch needs a whole app name: some run of words in the subgoal must spell an
+app's full label (on the phone), or a whole part of its package name (in the Python
+harness, which only lists packages). Labels may drop a vendor prefix ("Play Store"
+for "Google Play Store"), and a bare vendor word ("Google") only counts when nothing
+more specific matched. Anything else is grounded on screen, which is where "open the
+chat with X" belongs. Both implementations changed together, with regression tests.
+
+Known limit: an app whose label is itself a common word (an app literally called
+"Chat") would still match a subgoal using that word. Telling those apart needs the
+loop's context (which app is already open), not string rules.

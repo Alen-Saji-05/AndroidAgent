@@ -95,6 +95,28 @@ class GrounderTest {
         assertEquals("com.android.chrome", Grounder.resolveLaunch("Open Google Chrome app", apps)?.packageName)
         assertNull(Grounder.resolveLaunch("Tap search", apps))
     }
+    @Test fun launchNeedsAWholeAppNameNotAWordInsideOne() {
+        // Regression: "Open the chat with ..." launched ChatGPT mid-WhatsApp task.
+        val apps = listOf(
+            AppEntry("WhatsApp", "com.whatsapp"), AppEntry("ChatGPT", "com.openai.chatgpt"),
+            AppEntry("Messages", "com.google.android.apps.messaging"), AppEntry("Signal", "org.thoughtcrime.securesms"),
+            AppEntry("Chrome", "com.android.chrome"), AppEntry("Google", "com.google.android.googlequicksearchbox"),
+            AppEntry("Maps", "com.google.android.apps.maps"))
+        fun pkg(d: String) = Grounder.resolveLaunch(d, apps)?.packageName
+        assertEquals("com.whatsapp", pkg("Open WhatsApp"))
+        assertEquals("com.whatsapp", pkg("Open the WhatsApp chat with Allen Isaac"))
+        assertEquals("com.whatsapp", pkg("open whats app"))
+        assertEquals("com.google.android.apps.messaging", pkg("Open Messages"))
+        assertEquals("com.openai.chatgpt", pkg("Open ChatGPT"))
+        assertEquals("com.android.chrome", pkg("Open the Google Chrome app"))
+        assertEquals("com.google.android.googlequicksearchbox", pkg("Open Google"))
+        assertEquals("com.google.android.apps.maps", pkg("Open Google Maps"))
+        for (d in listOf(
+            "Open the chat with Allen Isaac", "Go to the chat with Allen Isaac", "Open a new chat",
+            "Open the message box", "Start a new message to Allen Isaac",
+            "Open the search bar and search for Allen Isaac", "Open Allen Isaac's conversation",
+        )) assertNull(d, pkg(d))
+    }
     @Test fun typeActionMapsToTapTypeEnter() {
         val s = screenOf("Search")
         val r = Grounder.toResult(JSONObject("""{"action":"type","element":"e0","text":"pizza"}"""), s)

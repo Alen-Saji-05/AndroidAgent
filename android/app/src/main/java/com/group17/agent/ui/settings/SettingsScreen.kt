@@ -110,7 +110,7 @@ fun SettingsScreen(initial: SettingsForm, onSave: (SettingsForm) -> Unit, onBack
             }
             Text(
                 if (pcMode) "Commands go to the PC agent (dev harness). Sensitive steps are approved on the PC."
-                else "The whole agent runs on this phone. Sensitive steps are approved in its floating panel.",
+                else "The whole agent runs on this phone. Sensitive steps are approved in the bubble.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),

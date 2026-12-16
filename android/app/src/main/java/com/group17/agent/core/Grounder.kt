@@ -66,30 +66,57 @@ class Grounder(private val llm: LlmClient) {
         }
 
         private val OPEN = Regex("^\\s*(?:open|launch|start|go to)\\s+(.+)", RegexOption.IGNORE_CASE)
-        private val STOP = setOf("the", "a", "an", "app", "application", "on", "my", "device",
-            "phone", "screen", "please", "up", "to", "for", "in", "using", "with")
+
+        /** Brand words that prefix app labels ("Google Play Store") and alone name no specific app. */
+        private val VENDORS = setOf("google", "samsung", "microsoft", "mi", "oneplus", "nothing", "android")
+
+        /** The longest run of tail words that can spell one app name ("whats app" -> "whatsapp"). */
+        private const val MAX_NAME_WORDS = 4
 
         /**
-         * "Open the Google Chrome app" -> the installed app whose label best matches.
-         * Exact label match first, then the label containing all the words, then the
-         * most specific single word (fewest matching apps), so "google" alone never
-         * picks an arbitrary Google app.
+         * "Open the Google Chrome app" -> the installed app named in the subgoal, or
+         * null so the loop grounds the step on screen instead.
+         *
+         * Only a WHOLE app name counts (D20): some run of words in the subgoal must
+         * spell an app's full label, or its label without a vendor prefix ("Play
+         * Store" for "Google Play Store"). A word that merely occurs inside a label
+         * does not, so "Open the chat with Allen" is an on-screen step, not a launch
+         * of "ChatGPT", and "Open the message box" does not launch "Messages".
+         * A bare vendor word ("Google") only counts when nothing more specific matched.
          */
         fun resolveLaunch(desc: String, apps: List<AppEntry>): Action.Launch? {
             val m = OPEN.find(desc) ?: return null
             val tail = m.groupValues[1].split(Regex("\\b(?:and|then)\\b"), 1)[0]
-            val words = Regex("[a-z0-9]+").findAll(tail.lowercase()).map { it.value }
-                .filter { it !in STOP }.toList()
+            val words = Regex("[a-z0-9]+").findAll(tail.lowercase()).map { it.value }.toList()
             if (words.isEmpty() || apps.isEmpty()) return null
             fun norm(s: String) = s.lowercase().replace(Regex("[^a-z0-9]"), "")
-            val phrase = words.joinToString("")
-            apps.firstOrNull { norm(it.label) == phrase }?.let { return Action.Launch(it.packageName) }
-            apps.filter { a -> words.all { it in a.label.lowercase() } }
-                .minByOrNull { it.label.length }?.let { return Action.Launch(it.packageName) }
-            val byWord = words.filter { it.length >= 3 }.map { w ->
-                w to apps.filter { w in it.label.lowercase() || w in it.packageName.lowercase() }
-            }.filter { it.second.isNotEmpty() }.minByOrNull { it.second.size } ?: return null
-            return Action.Launch(byWord.second.minBy { it.label.length }.packageName)
+
+            // Every spelling of every contiguous run of words: "google chrome" ->
+            // {google, chrome, googlechrome}.
+            val spans = HashSet<String>()
+            for (i in words.indices) for (j in i until minOf(words.size, i + MAX_NAME_WORDS)) {
+                spans += words.subList(i, j + 1).joinToString("")
+            }
+
+            data class Hit(val app: AppEntry, val name: String)
+            val hits = apps.mapNotNull { app ->
+                val labelWords = Regex("[a-z0-9]+").findAll(app.label.lowercase()).map { it.value }.toList()
+                if (labelWords.isEmpty()) return@mapNotNull null
+                val full = norm(app.label)
+                val unbranded = if (labelWords.size > 1 && labelWords[0] in VENDORS)
+                    labelWords.drop(1).joinToString("") else null
+                when {
+                    full in spans -> Hit(app, full)
+                    unbranded != null && unbranded in spans -> Hit(app, unbranded)
+                    else -> null
+                }
+            }
+            if (hits.isEmpty()) return null
+            val specific = hits.filter { it.name !in VENDORS }.ifEmpty { hits }
+            // Longest name wins ("Google Maps" over "Google"); then the shorter label.
+            val best = specific.sortedWith(
+                compareByDescending<Hit> { it.name.length }.thenBy { it.app.label.length }).first()
+            return Action.Launch(best.app.packageName)
         }
     }
 }

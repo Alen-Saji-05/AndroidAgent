@@ -5,6 +5,38 @@ Dated, append-only. Newest first. Milestones are summarised in
 
 ---
 
+## 17 December - Assistant bubble: voice input, runs and approvals
+
+The floating bubble (UI redesign phases 4-5) is now the app's whole on-phone UI. Tap the
+orb to speak (on-device recognition first) or type; the heard command shows on a card and
+runs only on **Run** (D23). During a run the orb becomes a pill at the bottom with the
+current step and **Stop**; tapping it lists the steps. Sensitive steps show a full-screen
+approval card: Deny/Approve, Approve disarmed for 0.7s, no default, scrim and Back do
+nothing, unanswered in 5 minutes = denied. Agent gestures are refused while the card shows;
+other agent taps that land on the pill pass through to the app below. The old grey panel
+is gone.
+
+On the phone: a Chrome search ran end to end from the bubble; a Gmail send stopped at the
+approval card and the user's Deny ended it, nothing sent. Not yet tried on hardware:
+Approve, Stop, the step list.
+
+---
+
+## 16 December - WhatsApp task opened ChatGPT: launch matching tightened
+
+Sending a WhatsApp message sometimes opened ChatGPT. The planner phrased a step "Open the
+chat with Allen Isaac", and the launch shortcut matched the word "chat" inside "ChatGPT".
+Launches now need a whole app name, on the phone and in the Python harness
+([D30](decisions.md)). New regression tests on both sides.
+
+Same day, a separate failure: "Planning failed: HTTP 400 … Failed to generate JSON" from
+Groq's JSON mode, on a message command with abusive text; most likely the model answered
+in prose (a refusal). Not changed yet: 400s are not retried and the raw error is shown.
+
+Tests: Python **150**, Kotlin **20** pass.
+
+---
+
 ## 16 December - The agent moves onto the phone
 
 New on-device agent in `android/` ([D28](decisions.md)): `AgentService` (AccessibilityService)
