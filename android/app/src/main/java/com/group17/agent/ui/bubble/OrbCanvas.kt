@@ -1,17 +1,21 @@
 package com.group17.agent.ui.bubble
 
 import android.provider.Settings
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
@@ -24,6 +28,8 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.group17.agent.ui.theme.LocalOrbColors
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -38,16 +44,72 @@ private val BLOBS = listOf(
     Blob(speed = -2, phase = 0.80f, wobble = 3),
 )
 
+/** Spin and wobble periods (s). Time wraps at their common multiple, so loops stay seamless. */
+private const val SPIN_S = 11f
+private const val WOBBLE_S = 4.2f
+private const val LOOP_S = 231f                     // 21 x 11 = 55 x 4.2
+/** A pleasant still frame (blobs spread, not stacked) for the first draw and reduce-motion. */
+private const val REST_FRAME_S = 3.3f
+
+/** True when the user turned animations off ("Remove animations": animator scale 0). */
+@Composable
+fun rememberReduceMotion(): Boolean {
+    val context = LocalContext.current
+    return remember {
+        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+    }
+}
+
+/**
+ * True for [awakeMs] after first composition and whenever [key] changes, then
+ * false: lets an idle orb drift for a moment and then hold still, so a
+ * resting bubble doesn't redraw at the display's full rate over every app.
+ */
+@Composable
+fun rememberAwake(key: Any?, awakeMs: Long = 6000): Boolean {
+    var awake by remember { mutableStateOf(true) }
+    LaunchedEffect(key) { awake = true; delay(awakeMs); awake = false }
+    return awake
+}
+
+/**
+ * The orb's clock, in seconds. While [moving] it advances with the frame
+ * clock; when [moving] turns false it glides to a stop and the frame loop
+ * ends, so a still orb costs no frames at all. It resumes from where it
+ * stopped, so motion never jumps.
+ */
+@Composable
+private fun rememberOrbTime(moving: Boolean): State<Float> {
+    val time = remember { mutableFloatStateOf(REST_FRAME_S) }
+    val speed = remember { Animatable(if (moving) 1f else 0f) }
+    LaunchedEffect(moving) {
+        launch {
+            if (moving) speed.animateTo(1f, tween(500))
+            else speed.animateTo(0f, tween(1400, easing = LinearOutSlowInEasing))
+        }
+        var last = withFrameNanos { it }
+        while (moving || speed.value > 0f) {
+            withFrameNanos { now ->
+                time.floatValue = (time.floatValue + (now - last) / 1e9f * speed.value) % LOOP_S
+                last = now
+            }
+        }
+    }
+    return time
+}
+
 /**
  * The agent's living orb: luminous color blobs drift and swirl inside a sphere,
  * blending additively, with a soft halo around it. [energy] (0..1) sets how
  * lively it is: calm while resting, swelling when expanded or hearing a voice.
- * [warning] swaps to the warning palette and stills the motion.
+ * [moving] says whether it drifts at all; callers stop it when nothing is
+ * happening. [warning] swaps to the warning palette and freezes the motion:
+ * a decision is needed (design principle 3).
  *
  * The canvas reserves the outer ~22% of its size for the halo, so give it the
  * full touch area and the sphere sits in the middle.
  *
- * With "Remove animations" on (animator scale 0) it draws a still frame.
+ * With "Remove animations" on it never moves: a still frame.
  */
 @Composable
 fun LivingOrb(
@@ -55,27 +117,24 @@ fun LivingOrb(
     energy: Float = 0.4f,
     warning: Boolean = false,
     alpha: Float = 1f,
+    moving: Boolean = true,
 ) {
     val palette = LocalOrbColors.current
-    val context = LocalContext.current
-    val still = remember {
-        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
-    }
+    val still = rememberReduceMotion()
     val e by animateFloatAsState(
         targetValue = if (warning) 0.15f else energy.coerceIn(0f, 1f),
-        animationSpec = spring(dampingRatio = 0.6f, stiffness = 120f), label = "energy",
+        animationSpec = if (still) tween(0) else spring(dampingRatio = 0.6f, stiffness = 120f),
+        label = "energy",
     )
-
-    val (spin, wob) = if (still) 0.12f to 0.3f else {
-        val inf = rememberInfiniteTransition(label = "orb")
-        val s by inf.animateFloat(0f, 1f, infiniteRepeatable(tween(11000, easing = LinearEasing)), label = "spin")
-        val w by inf.animateFloat(0f, 1f, infiniteRepeatable(tween(4200, easing = LinearEasing)), label = "wobble")
-        s to w
-    }
+    val time = rememberOrbTime(moving && !warning && !still)
 
     val colors = if (warning) palette.warning else palette.calm
     val core = if (warning) palette.warningCore else palette.core
-    Canvas(modifier) { drawOrb(colors, core, spin, wob, e, alpha) }
+    Canvas(modifier) {
+        // Read the clock here, in the draw phase: a tick redraws, never recomposes.
+        val t = time.value
+        drawOrb(colors, core, (t / SPIN_S) % 1f, (t / WOBBLE_S) % 1f, e, alpha)
+    }
 }
 
 private fun DrawScope.drawOrb(

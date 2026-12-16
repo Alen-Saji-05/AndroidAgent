@@ -1,6 +1,7 @@
 package com.group17.agent.ui.bubble
 
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -84,7 +85,8 @@ fun RunPill(mode: BubbleMode, run: BubbleState, actions: BubbleActions) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
-                LivingOrb(Modifier.fillMaxSize(), energy = if (result == null) 0.65f else 0.25f)
+                // Moves while the agent works; holds still on the result.
+                LivingOrb(Modifier.fillMaxSize(), energy = if (result == null) 0.65f else 0.25f, moving = result == null)
                 if (result != null) {
                     Icon(
                         if (result.succeeded) Icons.Rounded.CheckCircle else Icons.Rounded.ErrorOutline,
@@ -218,11 +220,12 @@ fun ApprovalScreen(question: String, bottomInsetPx: Int, actions: BubbleActions)
     var armed by remember(question) { mutableStateOf(false) }
     LaunchedEffect(question) { delay(BubbleController.APPROVE_ARM_MS); armed = true }
 
-    var grown by remember { mutableStateOf(false) }
+    val reduceMotion = rememberReduceMotion()
+    var grown by remember { mutableStateOf(reduceMotion) }
     LaunchedEffect(Unit) { grown = true }
     val orb by animateDpAsState(
         if (grown) 140.dp else BubbleController.RESTING_ORB_DP.dp,
-        spring(dampingRatio = 0.7f, stiffness = 300f), label = "orb",
+        if (reduceMotion) snap() else spring(dampingRatio = 0.7f, stiffness = 300f), label = "orb",
     )
     val restCenterFromBottom = with(LocalDensity.current) { bottomInsetPx.toDp() } +
         (BubbleController.WINDOW_DP / 2).dp
@@ -283,8 +286,8 @@ fun ApprovalScreen(question: String, bottomInsetPx: Int, actions: BubbleActions)
                 }
             }
             Spacer(Modifier.size(12.dp))
-            Box(Modifier.size(orb).semantics { contentDescription = "Waiting for your approval" }) {
-                LivingOrb(Modifier.fillMaxSize(), warning = true)
+            Box(Modifier.size(orb).semantics { contentDescription = "Approval needed" }) {
+                LivingOrb(Modifier.fillMaxSize(), warning = true)   // warning colours, motion frozen
             }
         }
     }

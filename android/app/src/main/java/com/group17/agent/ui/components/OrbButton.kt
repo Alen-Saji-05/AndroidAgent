@@ -26,11 +26,13 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.group17.agent.ui.bubble.LivingOrb
+import com.group17.agent.ui.bubble.rememberAwake
 
 /**
  * The in-app mic, drawn as the agent's living orb (the same character as the
- * floating bubble). It drifts calmly while idle and swells with the voice
- * level while listening. [size] includes the halo; the sphere is ~3/4 of it.
+ * floating bubble). It drifts for a moment when shown or touched, then holds
+ * still; it moves and swells with the voice level while listening. [size]
+ * includes the halo; the sphere is ~3/4 of it.
  */
 @Composable
 fun OrbButton(
@@ -57,6 +59,7 @@ fun OrbButton(
         else -> 0.4f
     }
     val alpha = if (enabled) 1f else 0.38f
+    val awake = rememberAwake(pressed)
 
     Box(
         modifier = modifier
@@ -70,7 +73,7 @@ fun OrbButton(
             },
         contentAlignment = Alignment.Center,
     ) {
-        LivingOrb(Modifier.size(size), energy = energy, alpha = alpha)
+        LivingOrb(Modifier.size(size), energy = energy, alpha = alpha, moving = enabled && (listening || awake))
         Icon(
             imageVector = if (listening) Icons.Rounded.Stop else Icons.Rounded.Mic,
             contentDescription = null,

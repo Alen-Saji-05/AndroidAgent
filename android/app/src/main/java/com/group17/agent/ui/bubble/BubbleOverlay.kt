@@ -1,8 +1,11 @@
 package com.group17.agent.ui.bubble
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -42,6 +45,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -122,6 +126,8 @@ fun BubbleOverlay(
 @Composable
 private fun RestingOrb(actions: BubbleActions) {
     var pressed by remember { mutableStateOf(false) }
+    var touches by remember { mutableIntStateOf(0) }
+    val awake = rememberAwake(touches)          // drift a moment, then hold still (battery)
     val scale by animateFloatAsState(
         if (pressed) 0.88f else 1f, spring(dampingRatio = 0.45f, stiffness = 500f), label = "press",
     )
@@ -131,20 +137,20 @@ private fun RestingOrb(actions: BubbleActions) {
             .scale(scale)
             .semantics {
                 role = Role.Button
-                contentDescription = "Agent assistant"
+                contentDescription = "Agent assistant, tap to speak"
                 onClick(label = "Speak a command") { actions.onRestingTap(); true }
                 onLongClick(label = "Hide until the app is opened") { actions.onRestingLongPress(); true }
                 customActions = listOf(CustomAccessibilityAction("Hide bubble") { actions.onHide(); true })
             }
             .pointerInput(Unit) {
                 detectTapGestures(
-                    onPress = { pressed = true; tryAwaitRelease(); pressed = false },
+                    onPress = { pressed = true; touches++; tryAwaitRelease(); pressed = false },
                     onTap = { actions.onRestingTap() },
                     onLongPress = { actions.onRestingLongPress() },
                 )
             },
     ) {
-        LivingOrb(Modifier.fillMaxSize(), energy = if (pressed) 0.7f else 0.35f)
+        LivingOrb(Modifier.fillMaxSize(), energy = if (pressed) 0.7f else 0.35f, moving = awake || pressed)
     }
 }
 
@@ -159,13 +165,14 @@ private fun Expanded(
     bottomInsetPx: Int,
     actions: BubbleActions,
 ) {
-    var grown by remember { mutableStateOf(false) }
+    val reduceMotion = rememberReduceMotion()
+    var grown by remember { mutableStateOf(reduceMotion) }
     LaunchedEffect(Unit) { grown = true }
 
     // The orb grows from its resting size, centred on the same spot.
     val orb by animateDpAsState(
         if (grown) BubbleController.EXPANDED_ORB_DP.dp else BubbleController.RESTING_ORB_DP.dp,
-        spring(dampingRatio = 0.55f, stiffness = 260f), label = "orb",
+        if (reduceMotion) snap() else spring(dampingRatio = 0.55f, stiffness = 260f), label = "orb",
     )
     val restCenterFromBottom = with(LocalDensity.current) { bottomInsetPx.toDp() } +
         (BubbleController.WINDOW_DP / 2).dp
@@ -196,7 +203,8 @@ private fun Expanded(
             AnimatedContent(
                 targetState = mode,
                 transitionSpec = {
-                    (fadeIn() + slideInVertically { it / 4 } + scaleIn(initialScale = 0.94f)) togetherWith fadeOut()
+                    if (reduceMotion) EnterTransition.None togetherWith ExitTransition.None
+                    else (fadeIn() + slideInVertically { it / 4 } + scaleIn(initialScale = 0.94f)) togetherWith fadeOut()
                 },
                 label = "content",
             ) { m ->
@@ -207,23 +215,23 @@ private fun Expanded(
                     else -> Spacer(Modifier.size(0.dp))
                 }
             }
-            Spacer(Modifier.size(12.dp))
-            OrbRow(mode, orb, energy, actions)
+            // While typing, the edit card at the top is the whole UI: the keyboard
+            // would otherwise push the orb up into the middle of the screen.
+            if (mode != BubbleMode.EDITING) {
+                Spacer(Modifier.size(12.dp))
+                OrbRow(mode, orb, energy, actions)
+            }
         }
     }
 }
 
-/** The large orb, with the keyboard shortcut beside it (balanced by a spacer). */
+/** The large orb, with the keyboard shortcut beside it (balanced by a spacer). Not shown while editing. */
 @Composable
 private fun OrbRow(mode: BubbleMode, orb: Dp, energy: Float, actions: BubbleActions) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         val side = 48.dp
-        if (mode != BubbleMode.EDITING) {
-            FilledTonalIconButton(onClick = actions::onKeyboard, modifier = Modifier.size(side)) {
-                Icon(Icons.Rounded.Keyboard, contentDescription = "Type a command")
-            }
-        } else {
-            Spacer(Modifier.size(side))
+        FilledTonalIconButton(onClick = actions::onKeyboard, modifier = Modifier.size(side)) {
+            Icon(Icons.Rounded.Keyboard, contentDescription = "Type a command")
         }
         Box(
             Modifier

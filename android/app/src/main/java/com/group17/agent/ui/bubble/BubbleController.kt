@@ -64,6 +64,7 @@ enum class BubbleMode {
  *
  * Main thread only, except [bounds] and [blocksAgent] (read by the agent thread).
  */
+@SuppressLint("InlinedApi")   // CONFIRM/REJECT haptics: haptic() falls back below Android 11
 class BubbleController(private val service: AgentService) {
 
     private val wm = service.getSystemService(WindowManager::class.java)
@@ -384,6 +385,7 @@ class BubbleController(private val service: AgentService) {
         val goal = text.trim()
         if (goal.isEmpty()) return
         releaseRecognizer()
+        haptic(HapticFeedbackConstants.CONFIRM)
         val error = AgentRunner.start(service, goal)
         if (error != null) showMessage(error, opensApp = true)
         // On success runStarted() → onState(running) switches to the pill.
@@ -497,7 +499,13 @@ class BubbleController(private val service: AgentService) {
         }
     }
 
-    private fun haptic(type: Int) { root?.performHapticFeedback(type) }
+    /** CONFIRM / REJECT exist from Android 11; older phones get a plain click. */
+    private fun haptic(type: Int) {
+        val t = if (Build.VERSION.SDK_INT < 30 &&
+            (type == HapticFeedbackConstants.CONFIRM || type == HapticFeedbackConstants.REJECT)
+        ) HapticFeedbackConstants.VIRTUAL_KEY else type
+        root?.performHapticFeedback(t)
+    }
 
     /** Root view of the overlay: turns the Back key into "close" while it has focus. */
     private class BubbleRoot(context: Context, private val onBack: () -> Unit) : FrameLayout(context) {
