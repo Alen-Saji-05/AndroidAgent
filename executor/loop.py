@@ -57,6 +57,11 @@ class RunResult:
     plan: "Plan"
     steps: list[StepRecord] = field(default_factory=list)
     stopped: str = ""     # why the loop ended: done | blocked | max_steps | denied | ungroundable
+    timings: dict = field(default_factory=dict)   # stage -> [seconds per call]
+
+    def timing_summary(self) -> str:
+        parts = [f"{k} {sum(v):.1f}s/{len(v)}" for k, v in self.timings.items() if v]
+        return ", ".join(parts)
 
 
 class AgentLoop:
@@ -141,12 +146,24 @@ class AgentLoop:
                 return
             time.sleep(0.3)
 
+    def _timed(self, result: "RunResult", stage: str, fn, *args, **kwargs):
+        """Call fn, record how long it took under `stage`, log it at INFO."""
+        import time
+        t = time.perf_counter()
+        try:
+            return fn(*args, **kwargs)
+        finally:
+            dt = time.perf_counter() - t
+            result.timings.setdefault(stage, []).append(dt)
+            log.info("timing: %s %.2fs", stage, dt)
+
     def run(self, goal: str) -> RunResult:
         from planner.schema import PlanStatus
 
         self._wake_device()
-        plan = self.planner.decompose(goal)
-        result = RunResult(plan=plan)
+        result = RunResult(plan=None)
+        plan = self._timed(result, "plan", self.planner.decompose, goal)
+        result.plan = plan
         if self.on_step is not None:
             result.steps = _NotifyingList(self.on_step)
         log.info("goal %r -> %d subgoals", goal, len(plan.subgoals))
@@ -194,16 +211,18 @@ class AgentLoop:
                                                 launch.describe(), "advance", "app launched"))
                 continue
 
-            screen = self._screen if self._screen is not None else self.perceive()
+            screen = (self._screen if self._screen is not None
+                      else self._timed(result, "perceive", self.perceive))
             self._screen = None
-            ground = self.grounder.ground(active, screen, last_action=self._last_action)
+            ground = self._timed(result, "ground", self.grounder.ground, active, screen,
+                                 last_action=self._last_action)
 
             if ground.done:
                 # The grounder thinks the subgoal is already satisfied. Have the
                 # Verifier confirm before skipping it: a model verifier saying
                 # anything but "success" sends it back to the planner instead.
                 # (The heuristic cannot see enough to overrule the grounder.)
-                check = self.verifier.check(active, screen)
+                check = self._timed(result, "verify", self.verifier.check, active, screen)
                 if check.verdict is Verdict.SUCCESS or check.source == "heuristic":
                     self._screen = screen     # nothing ran; still current
                     self.planner.advance(plan, reason=ground.reason)
@@ -212,7 +231,7 @@ class AgentLoop:
                         ground.reason or "grounder: done", check.verdict.value))
                     continue
                 note = f"grounder claimed done; verifier: {check.summary()}"
-                update = self.planner.reassess(plan, screen, last_action="(none)",
+                update = self._timed(result, "reassess", self.planner.reassess, plan, screen, last_action="(none)",
                                                 verifier_report=note)
                 result.steps.append(StepRecord(step, active.id, active.description,
                                                 None, update.kind.value, note,
@@ -222,7 +241,7 @@ class AgentLoop:
             if not ground.actions:
                 # Grounder found nothing. Let the planner decide (revise/scroll/block).
                 note = ground.reason or "no groundable action on screen"
-                update = self.planner.reassess(plan, screen, last_action="(none)",
+                update = self._timed(result, "reassess", self.planner.reassess, plan, screen, last_action="(none)",
                                                 verifier_report=note)
                 result.steps.append(StepRecord(step, active.id, active.description,
                                                 None, update.kind.value, note))
@@ -238,8 +257,9 @@ class AgentLoop:
             self._last_action = performed
 
             # --- perceive again + verify via the planner --------------------
-            new_screen = self.perceive()
-            report = self.verifier.verify(active, performed, screen, new_screen)
+            new_screen = self._timed(result, "perceive", self.perceive)
+            report = self._timed(result, "verify", self.verifier.verify,
+                                 active, performed, screen, new_screen)
             self._screen = new_screen     # next step starts from this screen
             from planner.schema import UpdateKind
             if (report.verdict is Verdict.SUCCESS and report.source == "llm"
@@ -252,7 +272,7 @@ class AgentLoop:
                                                 performed, "advance", report.summary(),
                                                 report.verdict.value))
                 continue
-            update = self.planner.reassess(plan, new_screen, last_action=performed,
+            update = self._timed(result, "reassess", self.planner.reassess, plan, new_screen, last_action=performed,
                                             verifier_report=report.summary())
             # A changing screen means the action did something — that is progress
             # through a multi-step subgoal, not being stuck. Don't let the retry

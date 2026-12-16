@@ -1,8 +1,25 @@
 # Screen Perception
 
-Mobile UI screenshot → JSON list of UI elements. This is the **vision-based**
-grounding path; the accessibility-tree path is separate and will emit the same
-`UIElement` shape so the two can be reconciled later.
+Screen → JSON list of UI elements, by two paths with one output shape:
+
+- **Accessibility tree (primary)** — `accessibility.py`, below.
+- **Vision (fallback)** — screenshot → detector + OCR, the rest of this page.
+
+## Accessibility tree (primary)
+
+```python
+from perception.accessibility import parse_tree, tree_is_adequate
+state = parse_tree(xml)          # xml from `adb shell uiautomator dump`
+ok, why = tree_is_adequate(state)
+```
+
+~2.4s per screen on the phone (mostly uiautomator waiting for the UI to idle), parse 5ms,
+no models. Gives real `checked`/`enabled` state and `content-desc` labels on icon buttons.
+Clickable rows are labelled by their child text; password text is never surfaced.
+`executor.hybrid_perceive` uses vision instead when the dump fails or the tree is poorly
+labelled (D26).
+
+## Vision (fallback)
 
 ## Pipeline
 

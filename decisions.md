@@ -523,3 +523,35 @@ onnxruntime contend for the same cores).
 
 The real fix is the accessibility tree (D1): ~1s, no OCR. Perception on CPU now sits
 near its floor (~5.8s).
+
+---
+
+## D26 — Accessibility tree is now the default perception; vision is the fallback
+
+**Accepted** · 2026-12-16 · implements D1
+
+`perception/accessibility.py` parses `uiautomator dump` XML into the same
+`ScreenState`/`UIElement` shape as vision (`source="accessibility"`), and
+`executor.hybrid_perceive` uses it first. Measured on the phone: **~2.4s** per screen
+on an animating video screen (uiautomator waits for idle) versus ~7s for vision — and
+no screenshot transfer, no torch, no OCR. The vision parser is built lazily, so a run
+that never falls back never loads the models.
+
+The tree also gives what vision could not: real `checked`/`enabled`/`selected` state
+(D11's `null` becomes a fact), exact bounds, and labels apps provide for screen
+readers (`content-desc`), including on icon-only buttons.
+
+**Parser choices.** A clickable node with no text is labelled by its non-interactive
+descendants ("Mini · ₹250"), which are then not emitted again. Captions drawn inside a
+control and already in its label are dropped. Password fields are reported as
+"(password field)" — their text is never surfaced. Off-screen and
+`visible-to-user="false"` nodes are dropped; screen size comes from the top-level
+window node only.
+
+**Fallback to vision** when the dump fails (e.g. "could not get idle state") or
+`tree_is_adequate` says the tree does not describe the screen: no elements, fewer than
+2 labelled controls, or under 40% of 6+ controls labelled (games, canvas/Flutter UIs,
+some WebViews). `--perception tree|vision` forces one path.
+
+On-device, the AccessibilityService exposes this same tree (D18), so this parser's
+output is the contract that service will meet.

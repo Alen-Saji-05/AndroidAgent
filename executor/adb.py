@@ -31,6 +31,7 @@ class ADBClient(Protocol):
     def screencap(self) -> bytes: ...            # raw PNG bytes
     def shell(self, *args: str) -> str: ...
     def list_packages(self) -> list[str]: ...    # installed package names
+    def dump_ui(self) -> str: ...                # uiautomator XML of the current screen
 
 
 def find_adb() -> Optional[str]:
@@ -148,6 +149,21 @@ class SubprocessADB:
     def shell(self, *args: str) -> str:
         return self._run(["shell", *args])
 
+    def dump_ui(self) -> str:
+        """Accessibility tree of the current screen, as uiautomator XML.
+
+        One shell round trip (dump, print, clean up) — it matters over Wi-Fi.
+        Raises ADBError when uiautomator cannot dump, e.g. "could not get idle
+        state" on a screen that never stops animating; the caller falls back to
+        vision then.
+        """
+        remote = "/sdcard/_agent_ui.xml"
+        out = self.shell(f"uiautomator dump {remote} >/dev/null 2>&1 && cat {remote}; "
+                         f"rm -f {remote}")
+        if "<hierarchy" not in out:
+            raise ADBError(f"uiautomator dump failed: {out.strip()[:200] or '(no output)'}")
+        return out
+
     def list_packages(self) -> list[str]:
         out = self.shell("pm", "list", "packages")
         # lines look like "package:com.android.chrome"
@@ -158,8 +174,10 @@ class SubprocessADB:
 class FakeADB:
     """In-memory ADB for tests. Records shell commands, returns a canned PNG."""
 
-    def __init__(self, png: bytes = b"\x89PNG\r\n\x1a\n", serials: Optional[list[str]] = None) -> None:
+    def __init__(self, png: bytes = b"\x89PNG\r\n\x1a\n", serials: Optional[list[str]] = None,
+                 ui_xml: Optional[str] = None) -> None:
         self._png = png
+        self._ui_xml = ui_xml
         self._serials = serials if serials is not None else ["emulator-5554"]
         self.commands: list[tuple[str, ...]] = []
 
@@ -173,6 +191,12 @@ class FakeADB:
     def shell(self, *args: str) -> str:
         self.commands.append(tuple(args))
         return ""
+
+    def dump_ui(self) -> str:
+        self.commands.append(("dump_ui",))
+        if self._ui_xml is None:
+            raise ADBError("no UI dump configured")
+        return self._ui_xml
 
     def list_packages(self) -> list[str]:
         return ["com.android.chrome", "com.google.android.youtube",

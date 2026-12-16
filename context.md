@@ -109,7 +109,7 @@ Refined from the abstract during implementation:
 | Component | Status |
 |---|---|
 | Screen perception — vision path | **Built, verified end-to-end** ([perception/](perception/README.md)) |
-| Screen perception — accessibility tree | Not started |
+| Screen perception — accessibility tree | **Built, default** — `uiautomator dump` parsed to the same element schema; vision is the fallback (D26) |
 | Planner agent | **Built** (decompose + reassess); no control loop yet ([planner/](planner/README.md)) |
 | Executor agent | **Working over ADB** (USB, wireless debugging, or phone hotspot) — control loop + LLM grounder (Groq) drives real multi-step tasks ([executor/](executor/README.md)); on-device (AccessibilityService) pending |
 | Voice input | **Working** — companion app does speech recognition on the phone and sends the command to the PC agent ([android/](android/README.md), D23) |

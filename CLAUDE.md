@@ -13,7 +13,8 @@ See [context.md](context.md) for the full project description, scope, and refere
 ## Current State
 
 Five modules exist so far:
-- **`perception/`** — the vision-based grounding path (screenshot → JSON elements).
+- **`perception/`** — screen → JSON elements. Accessibility tree (`accessibility.py`,
+  `uiautomator dump`) is the default; vision (screenshot → detector + OCR) is the fallback (D26).
 - **`planner/`** — decompose an instruction into subgoals, and reassess against the live
   screen (Gemini).
 - **`executor/`** — Phase 0 dev harness: an ADB-driven control loop
@@ -26,7 +27,7 @@ Five modules exist so far:
 - **`android/`** — Kotlin companion app: phone-side speech recognition sends commands to
   the PC agent over `adb reverse` (D23). First piece of the Phase 1 app.
 
-No accessibility-tree perception path, shared state, or on-device agent yet.
+No shared state/memory module or on-device agent yet.
 
 The project uses a virtualenv at `.venv/`. **Always invoke it explicitly** — a bare
 `python` hits the system interpreter, which has none of the dependencies.
@@ -90,7 +91,9 @@ Terminates on task-success detection, a max-step limit, or user-intervention fal
 Two paths, same `UIElement` output shape so they can be reconciled later.
 
 Primary path is the **accessibility tree** (ADB `uiautomator` / AccessibilityService) —
-a structured, text-based view of on-screen elements. Vision-based grounding (screenshot +
+a structured, text-based view of on-screen elements. Implemented in
+`perception/accessibility.py`; `executor.hybrid_perceive` falls back to vision when the
+tree is missing or poorly labelled. Vision-based grounding (screenshot +
 coordinate prediction) is the **fallback** for apps with poor accessibility labeling, not
 the default — implemented in `perception/` using the OmniParser v2 YOLOv8 icon detector
 (~3M params) plus OCR. State passed to the planner combines tree hierarchy + bounding

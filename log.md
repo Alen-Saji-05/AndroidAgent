@@ -5,6 +5,34 @@ Dated, append-only. Newest first. Milestones are summarised in
 
 ---
 
+## 16 December - Accessibility tree perception (the primary path, finally)
+
+`perception/accessibility.py`: `uiautomator dump` XML -> the same `ScreenState`, typed from
+Android classes with real checked/enabled state ([D26](decisions.md)). `hybrid_perceive`
+uses it first and falls back to vision when the dump fails or the tree is poorly labelled.
+`SubprocessADB.dump_ui()` does dump + read + cleanup in one shell round trip.
+
+**Measured on the phone:** ~2.4s/screen (on an animating YouTube screen) vs ~7s vision; parse
+itself 5ms. On that screen the tree gave labels vision never could ("like this video along
+with 1.8 thousand other people", a slider with its position).
+
+**Bugs found on the way:** bottom-nav captions duplicated their controls (dropped); an
+off-screen node stretched the computed screen height (size now from the window node only).
+
+**Full task on the phone (USB):** `open chrome and search for weather` -> `done` in 3 steps; every
+screen read from the tree, no vision fallback; the Verifier returned `success (0.8, llm)` on both
+action steps, so the planner was skipped. Wall time was 6-7 min — all of it model calls stalled on
+the network (laptop on the phone's hotspot); re-timed in isolation, Groq grounding is ~0.9s and
+Gemini ~4.5s, putting the same task at ~20s.
+
+**Per-stage timing.** `AgentLoop` now times plan / perceive / ground / verify / reassess
+(`RunResult.timings`, logged with `-v`, summarised as a `time:` line in the CLI transcript), so a
+slow run shows where it waited — and the paper gets measured numbers.
+
+Tests: **149 offline** (+16 accessibility, synthetic XML only).
+
+---
+
 ## 15 December - Verifier agent, and a faster loop
 
 **Verifier** ([D24](decisions.md)). New `verifier/` package replaces the keyword hint:

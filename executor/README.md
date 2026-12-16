@@ -27,6 +27,7 @@ the planner, grounding, and loop never learn they moved. See decisions D18.
 | `grounding.py` | keyword heuristic grounding + "open <app>" → launch intent (D20) |
 | `grounder.py` | pluggable `Grounder`: `GroqGrounder` (LLM, D21) / `HeuristicGrounder` |
 | `loop.py` | `AgentLoop` — the control loop, confirmation gate, `on_step` progress hook |
+| `__init__.py` | `hybrid_perceive`: accessibility tree first, vision fallback (D26) |
 | `cli.py` | `python -m executor.cli "…"`; also `connect_device` / `build_loop`, shared with the server |
 | `server.py` | voice bridge for the companion app (`python -m executor.server`, D23) |
 
@@ -73,8 +74,10 @@ intent (D20) before any screenshot, for either grounder.
 ```
 
 The wrapper reads adb path, the Gemini key (planner) and the Groq key (grounder)
-from `.env`, plus `ADB_SERIAL` for wireless. Flags: `--grounder llm|heuristic|auto`, `--dry-run` (ground and print,
-send nothing), `--serial`, `--save-screens DIR`, `--max-steps N`, `-v`. Sensitive
+from `.env`, plus `ADB_SERIAL` for wireless. Flags: `--perception auto|tree|vision`, `--grounder llm|heuristic|auto`, `--dry-run` (ground and print,
+send nothing), `--serial`, `--save-screens DIR`, `--max-steps N`, `-v`. With `-v` each stage's
+duration is logged (`timing: ground 0.91s`) and the transcript ends with a `time:`
+summary per stage. Sensitive
 steps prompt on the terminal; `--yes` auto-approves (dangerous, off by default).
 
 ### Wireless (no USB cable)
@@ -135,9 +138,9 @@ Chrome task also ran from a **spoken** command via the companion app.
 
 ## Not done
 
-- **Text-digest grounding only** — no vision. Bare unlabelled icons (outside the
-  app-launch shortcut) still cannot be grounded; a vision model or the accessibility
-  tree is the fix.
+- **Text-digest grounding only.** The accessibility tree labels most icon buttons
+  (`content-desc`), but icons with no label in either path still cannot be grounded.
+- **`--save-screens` saves nothing on tree-perceived steps** — no screenshot is taken.
 - **Wireless port is manual** — the Wireless debugging port changes on every
   toggle; `ADB_SERIAL` must be updated by hand. mDNS (`adb mdns services`) could
   find it automatically.

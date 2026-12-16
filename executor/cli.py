@@ -56,6 +56,9 @@ def add_agent_args(ap: argparse.ArgumentParser) -> None:
     ap.add_argument("--verifier", choices=["auto", "llm", "heuristic"], default="auto",
                     help="how to check each step: 'llm' (Groq), 'heuristic', or 'auto' "
                          "(Groq if GROQ_API_KEY is set, else heuristic)")
+    ap.add_argument("--perception", choices=["auto", "tree", "vision"], default="auto",
+                    help="screen reading: accessibility tree with vision fallback (auto), "
+                         "tree only, or vision only")
     ap.add_argument("-v", "--verbose", action="store_true")
 
 
@@ -104,7 +107,7 @@ def build_loop(args, adb, *, confirm=None, on_step=None):
     from planner import Planner
     from .executor import Executor
     from .loop import AgentLoop
-    from . import adb_perceive
+    from . import hybrid_perceive
 
     if args.dry_run:
         class _NoSend(Executor):
@@ -116,8 +119,9 @@ def build_loop(args, adb, *, confirm=None, on_step=None):
     else:
         executor = Executor(adb)
 
-    perceive = adb_perceive(adb, ScreenParser(detector=_detector(args.weights)),
-                            save_dir=args.save_screens)
+    perceive = hybrid_perceive(
+        adb, lambda: ScreenParser(detector=_detector(args.weights)),
+        mode=getattr(args, "perception", "auto"), save_dir=args.save_screens)
     if confirm is None:
         confirm = (lambda _s: True) if args.yes else _confirm
 
@@ -147,6 +151,8 @@ def print_result(result) -> None:
         if r.note:
             print(f"      verify: {r.note}" if r.verdict else f"      note:   {r.note}")
     print(f"\nended: {result.stopped} | plan: {result.plan.status.value} | steps: {len(result.steps)}")
+    if result.timings:
+        print(f"time:  {result.timing_summary()}")
 
 
 def main(argv: list[str] | None = None) -> int:

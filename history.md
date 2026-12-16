@@ -196,18 +196,39 @@ a tunnel that never touches the Wi-Fi network. The app is deliberately powerless
 the confirmation gate: it can say a step is waiting, never approve it. It is also the
 first piece of the Phase 1 app, where the AccessibilityService will live.
 
+## Phase 8 — A real Verifier, and reading the screen the intended way
+
+**2026-12-15 to 16.** The keyword hint that had stood in for verification became a
+**Verifier** agent: cheap deterministic checks first (did anything change? did an
+error appear?), then a model verdict. It reports and the Planner decides — except
+that a confident "success" may skip the planner call, and a grounder's claim that a
+step is already done now needs the Verifier's agreement ([D24](decisions.md)).
+
+Speed came next, and measurement kept it honest ([D25](decisions.md)). A step read the
+screen twice; now once. Two plausible OCR optimisations — downscaling, and running
+detector and OCR in parallel — were measured and rejected: one lost a button label,
+the other was slower.
+
+The real speedup was the path the design had always called primary: the
+**accessibility tree** ([D26](decisions.md)). Parsed from `uiautomator dump`, it reads a
+screen in ~2.4s instead of ~7s, with no models, and carries what vision guessed at —
+real checked state, and labels apps write for screen readers. Vision became what D1
+said it should be: the fallback. A full task ran on the phone with every screen read
+from the tree.
+
 ## Where things stand
 
 The agent now runs real tasks end to end, from a typed or spoken command, with the
-phone on a cable or not. Perception emits a stable `UIElement` schema; the
+phone on a cable or not, reading the screen from the accessibility tree and checking
+each step with a Verifier. Perception emits a stable `UIElement` schema; the
 Planner consumes it (via a compact screen digest) and produces a revisable subgoal plan.
 Both were built the same way — pluggable backend, stub-driven tests, JSON contracts — and
 that discipline is now the house style rather than a one-off.
 
 What remains is the gap between a PC harness and a product: the agent still runs on the
-laptop and drives the phone over ADB. The **Verifier** is a keyword hint, perception is
-vision-only (no accessibility tree yet), and the on-device app — AccessibilityService as
-eyes and hands, an on-device model — is the next phase.
+laptop and drives the phone over ADB, with cloud models for planning and grounding.
+The on-device app — AccessibilityService as eyes and hands, an on-device model — is the
+next phase, and an evaluation on a standard task set is what a paper needs next.
 
 Carried forward from earlier phases: perception thresholds are still tuned against one
 synthetic screen ([D7](decisions.md)); on-device inference is deferred for both the detector

@@ -57,7 +57,7 @@ USB or Wi-Fi, from a typed or **spoken** command. The on-device app is the next 
 | Component | Status |
 |---|---|
 | Screen perception — vision | **Built & verified end-to-end** — [perception/](perception/README.md) |
-| Screen perception — a11y tree | Not started |
+| Screen perception — a11y tree | **Built, default** — ~2.4s/screen, vision fallback — [perception/](perception/README.md#accessibility-tree-primary) |
 | Planner | **Built** (decompose + reassess) — [planner/](planner/README.md) |
 | Executor (ADB harness + LLM grounder) | **Working** on hardware, USB or wireless — [executor/](executor/README.md) |
 | Voice input (companion app) | **Working** — phone-side speech → PC agent — [android/](android/README.md) |
@@ -131,7 +131,7 @@ Wireless: set `ADB_SERIAL=<ip>:<port>` in `.env` (setup in
 Then open the **Agent** app on the phone, speak, check the text, tap Send.
 See [android/README.md](android/README.md).
 
-The full offline suite is 133 tests (39 perception + 26 planner + 47 executor/server + 21 verifier);
+The full offline suite is 149 tests (39 perception + 16 accessibility + 26 planner + 47 executor/server + 21 verifier);
 3 more integration tests run only with an API key.
 
 ## Constraints
