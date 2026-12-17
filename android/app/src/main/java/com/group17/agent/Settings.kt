@@ -22,6 +22,31 @@ class Settings(context: Context) {
     var groqModel: String
         get() = p.getString("groq_model", "openai/gpt-oss-120b") ?: "openai/gpt-oss-120b"
         set(v) = p.edit().putString("groq_model", v.trim().ifBlank { "openai/gpt-oss-120b" }).apply()
+    /** Which provider plans: "groq" (default, fast) or "gemini". */
+    var plannerProvider: String
+        get() = p.getString("planner_provider", "groq") ?: "groq"
+        set(v) = p.edit().putString("planner_provider", if (v == "gemini") "gemini" else "groq").apply()
+    /** Separate Groq key for the planner, so planner calls are not counted against
+     *  the grounder/verifier key. Blank = use the main Groq key. Note Groq rate
+     *  limits are per account and per model: a second key only adds capacity if
+     *  it comes from another account (or the planner uses another model). */
+    var plannerGroqKey: String
+        get() = p.getString("planner_groq_key", "") ?: ""
+        set(v) = p.edit().putString("planner_groq_key", v.trim()).apply()
+    var plannerGroqModel: String
+        get() = p.getString("planner_groq_model", "openai/gpt-oss-120b") ?: "openai/gpt-oss-120b"
+        set(v) = p.edit().putString("planner_groq_model", v.trim().ifBlank { "openai/gpt-oss-120b" }).apply()
+
+    /** The key the planner will actually use. */
+    val effectivePlannerGroqKey get() = plannerGroqKey.ifBlank { groqKey }
+
+    /** What is missing before a run can start on the phone, or null. */
+    fun missingKeys(): String? = when {
+        groqKey.isBlank() -> "Add your Groq API key in Settings."
+        plannerProvider == "gemini" && geminiKey.isBlank() -> "Add your Gemini API key in Settings, or plan with Groq."
+        else -> null
+    }
+
     /** Keep the resting orb on screen over other apps. Off (default): the bubble
      *  appears only when called (assist gesture, "Hey Agent") and during a task. */
     var bubbleEnabled: Boolean
@@ -32,6 +57,11 @@ class Settings(context: Context) {
     var wakeWordEnabled: Boolean
         get() = p.getBoolean("wake_word_enabled", false)
         set(v) = p.edit().putBoolean("wake_word_enabled", v).apply()
+
+    /** Speak short replies out loud: "On it", approvals, "Done" (D33). On by default. */
+    var speakReplies: Boolean
+        get() = p.getBoolean("speak_replies", true)
+        set(v) = p.edit().putBoolean("speak_replies", v).apply()
 
     var llmVerifier: Boolean
         get() = p.getBoolean("llm_verifier", true)

@@ -34,6 +34,11 @@ screen will show once it is done.
 - {SENSITIVE_POLICY}
 - Never include logging in, entering passwords, or solving CAPTCHAs as something \
 you do yourself; if needed, make it a confirmation-required subgoal for the user.
+- Also write what a friendly voice assistant would say out loud, in plain words: \
+"reply", one short sentence acknowledging the request (e.g. "Sure, searching for \
+pizza in Chrome."), and "done_reply", one short sentence to say once it is \
+finished (e.g. "Here are the pizza results in Chrome."). Under 12 words each. Do \
+not mention subgoals, steps, or the screen.
 
 Return JSON only."""
 
@@ -76,9 +81,11 @@ _SUBGOAL_SCHEMA = {
 DECOMPOSE_SCHEMA = {
     "type": "object",
     "properties": {
+        "reply": {"type": "string"},
+        "done_reply": {"type": "string"},
         "subgoals": {"type": "array", "items": _SUBGOAL_SCHEMA},
     },
-    "required": ["subgoals"],
+    "required": ["reply", "done_reply", "subgoals"],
 }
 
 REASSESS_SCHEMA = {

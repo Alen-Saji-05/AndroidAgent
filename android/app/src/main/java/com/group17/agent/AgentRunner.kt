@@ -10,11 +10,13 @@ import com.group17.agent.core.GroqClient
 import com.group17.agent.core.HeuristicVerifier
 import com.group17.agent.core.LlmVerifier
 import com.group17.agent.core.LoopListener
+import com.group17.agent.core.Plan
 import com.group17.agent.core.Planner
 import com.group17.agent.core.RunResult
 import com.group17.agent.core.StepRecord
 import com.group17.agent.core.Subgoal
 import com.group17.agent.ui.AgentUiController
+import com.group17.agent.ui.Replies
 import java.util.concurrent.Executors
 
 /** Runs one task at a time on a worker thread, wiring the core to the service. */
@@ -33,12 +35,16 @@ object AgentRunner {
 
     val busy get() = loop != null
 
-    /** Returns an error message, or null if the task started. */
-    fun start(context: Context, goal: String): String? {
+    /** Returns an error message, or null if the task started. An error is also
+     *  said out loud, the way an assistant would (D33). */
+    fun start(context: Context, goal: String): String? =
+        tryStart(context, goal)?.also { Speaker.say(Replies.cantStart(it)) }
+
+    private fun tryStart(context: Context, goal: String): String? {
         val service = AgentService.instance ?: return "Turn on the Agent accessibility service first."
         if (busy) return "A task is already running."
         val s = Settings(context)
-        if (s.geminiKey.isBlank() || s.groqKey.isBlank()) return "Add your Gemini and Groq API keys in Settings."
+        s.missingKeys()?.let { return it }
 
         val groq = GroqClient(s.groqKey, s.groqModel)
         var lastError: String? = null
@@ -48,13 +54,16 @@ object AgentRunner {
                 AgentUiController.status(text)
                 main.post { observer?.onStatus(text) }
             }
+            override fun onPlan(plan: Plan) = AgentUiController.planned(plan.reply, plan.doneReply)
             override fun onStep(rec: StepRecord) {
                 AgentUiController.step(rec); main.post { observer?.onStep(rec) }
             }
             override fun confirm(subgoal: Subgoal) = service.askApproval(subgoal.description)
         }
         val l = AgentLoop(
-            planner = Planner(GeminiClient(s.geminiKey, s.geminiModel)),
+            planner = Planner(
+                if (s.plannerProvider == "gemini") GeminiClient(s.geminiKey, s.geminiModel)
+                else GroqClient(s.effectivePlannerGroqKey, s.plannerGroqModel)),
             grounder = Grounder(groq),
             verifier = if (s.llmVerifier) LlmVerifier(groq) else HeuristicVerifier(),
             device = service, listener = listener,

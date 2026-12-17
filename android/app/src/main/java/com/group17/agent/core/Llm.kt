@@ -17,13 +17,39 @@ fun interface LlmClient {
     fun chatJson(system: String, user: String): JSONObject
 }
 
-class LlmException(msg: String, cause: Throwable? = null) : Exception(msg, cause)
+class LlmException(msg: String, val httpCode: Int? = null, cause: Throwable? = null) :
+    Exception(msg, cause)
+
+/**
+ * Which failures are worth another try: dropped connections, rate limits (429)
+ * and server-side trouble (5xx, e.g. Gemini's "high demand" 503). A bad key
+ * (401/403) or a malformed request (400) will fail the same way again, so those
+ * fail at once.
+ */
+internal fun isRetryable(e: Exception) =
+    e !is LlmException || e.httpCode == 429 || (e.httpCode != null && e.httpCode >= 500)
+
+/** Waits before attempts 2 and 3. A busy model usually recovers within seconds. */
+internal val RETRY_BACKOFF_MS = longArrayOf(1_500, 4_000)
 
 private fun postJson(url: String, headers: Map<String, String>, body: JSONObject,
                      timeoutMs: Int): JSONObject {
     var last: Exception? = null
-    // Transport errors retry once; HTTP errors (bad key, quota) fail at once.
-    repeat(2) { attempt ->
+    for (attempt in 0..RETRY_BACKOFF_MS.size) {
+        if (attempt > 0) Thread.sleep(RETRY_BACKOFF_MS[attempt - 1])
+        try {
+            return postOnce(url, headers, body, timeoutMs)
+        } catch (e: Exception) {
+            last = e
+            if (!isRetryable(e)) throw e
+        }
+    }
+    throw last as? LlmException ?: LlmException("request failed: ${last?.message}", cause = last)
+}
+
+private fun postOnce(url: String, headers: Map<String, String>, body: JSONObject,
+                     timeoutMs: Int): JSONObject {
+    run {
         val conn = URL(url).openConnection() as HttpURLConnection
         try {
             conn.requestMethod = "POST"
@@ -36,18 +62,12 @@ private fun postJson(url: String, headers: Map<String, String>, body: JSONObject
             val code = conn.responseCode
             val text = (if (code in 200..299) conn.inputStream else conn.errorStream)
                 ?.bufferedReader()?.use { it.readText() } ?: ""
-            if (code !in 200..299) throw LlmException("HTTP $code: ${text.take(200)}")
+            if (code !in 200..299) throw LlmException("HTTP $code: ${text.take(200)}", code)
             return JSONObject(text)
-        } catch (e: LlmException) {
-            throw e
-        } catch (e: Exception) {
-            last = e
-            if (attempt == 0) Thread.sleep(1000)
         } finally {
             conn.disconnect()
         }
     }
-    throw LlmException("request failed: ${last?.message}", last)
 }
 
 /** Groq, OpenAI-compatible. Fast (~1s), so it serves the per-step grounder and verifier. */

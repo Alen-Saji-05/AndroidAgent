@@ -24,7 +24,7 @@ Status: **Accepted** (in force) · **Superseded** · **Open** (not yet settled).
 | D14 | Coarse decompose + per-step reassess | Accepted — narrow shortcut in D24 |
 | D15 | Confirmation gate enforced in code | Accepted |
 | D16 | Screen text is untrusted data | Accepted — applies to planner, grounder and verifier |
-| D17 | Pluggable planner backend, Gemini Flash | Accepted — `google-generativeai` EOL debt open |
+| D17 | Pluggable planner backend, Gemini Flash | Accepted — app planner moved to Groq (D29); EOL debt open |
 | D18 | AccessibilityService on-device, ADB as harness | Accepted — implemented in D28 |
 | D19 | Heuristic grounding in Phase 0 | **Superseded** by D21 (kept as fallback) |
 | D20 | "Open <app>" by launcher intent | Accepted — whole app names only (D30) |
@@ -36,9 +36,11 @@ Status: **Accepted** (in force) · **Superseded** · **Open** (not yet settled).
 | D26 | Accessibility tree as default perception | Accepted |
 | D27 | Wireless harness: wireless debugging, or `adb tcpip` on hotspot | Accepted |
 | D28 | Agent runs on the phone: AccessibilityService + Kotlin core | Accepted — not yet run on hardware |
+| D29 | App planner on Groq with its own key; retries on 429/5xx | Accepted |
 | D30 | Launch only on a whole app name | Accepted |
 | D31 | Summon by the assist gesture, not a wake word | Accepted — wake word added as an option in D32 |
 | D32 | Optional "Hey Agent" wake word (Vosk, offline) | Accepted — exception to "foreground only" |
+| D33 | The agent talks back (phone TTS), output only | Accepted — not yet heard on hardware |
 
 ---
 
@@ -681,6 +683,29 @@ the user.
 
 ---
 
+## D29 — On the phone, the planner runs on Groq by default, with its own key
+
+**Accepted** · 2026-12-16 · amends D17 for the app
+
+Gemini's free tier failed the app twice: tight per-day quotas, and a `503 high demand`
+mid-run that crashed it (fixed by catching model errors). The app's planner now
+defaults to **Groq** (`openai/gpt-oss-120b`), already proven as grounder and verifier,
+and ~4× faster per call than Gemini. Gemini stays selectable — the planner takes any
+`LlmClient`, as D17 intended.
+
+The planner can use a **separate Groq key** so its calls are counted apart from the
+grounder/verifier's. Groq limits are per account and per model, so this only adds
+capacity when the key comes from a different account (or the planner uses a
+different model); the settings screen says so. A blank planner key falls back to the
+main one, so a single key still works.
+
+Transient model failures (429, 5xx, dropped connections) are now retried twice with
+backoff (1.5s, 4s); bad keys and bad requests fail at once.
+
+The Python harness still plans with Gemini; switching it is a separate change.
+
+---
+
 ## D30 — "Open <x>" launches an app only when <x> is a whole app name
 
 **Accepted** · 2026-12-16 · amends D20
@@ -770,3 +795,48 @@ arm64-v8a, armeabi-v7a; 34 MB, was 56 MB with all).
 New permissions: `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MICROPHONE`,
 `POST_NOTIFICATIONS`. OEM battery savers may stop the service (opening the app
 restarts it).
+
+---
+
+## D33 — The agent talks back, through the phone's own text-to-speech
+
+**Accepted** · 2026-12-17 · the user's call
+
+The agent speaks a short reply at each turn of a run, in the manner of a voice
+assistant (revised the same day at the user's request: "talk more like Google
+Assistant"):
+
+- **Says back what it will do**, once the plan is made: "Sure, searching for pizza in
+  Chrome." The **planner writes this line** (`reply`) and the success line
+  (`done_reply`, "Here are the pizza results in Chrome.") in the same decompose call,
+  from the user's goal alone, before any screen is seen. Both planners' prompts and
+  schemas gained the two fields, word for word alike; they are cut to one line of 120
+  characters. Blank → a fixed "Sure, on it." / "Okay, working on it.". PC mode has no
+  plan on the phone, so it acknowledges at once and gets `done_reply` from `/status`.
+- **Asks in plain words**: "Before I pay ₹200 for the order, I need your okay. Tap
+  Approve to go ahead, or Deny to stop." (PC mode: "Approve it on the PC.")
+- **Says how it went**: the planner's done line; "Okay, I've stopped."; "Okay, I won't
+  do that."; "Sorry, I couldn't finish that. I got stuck trying to <step>."; or "Sorry, "
+  + the same one-line error the pill shows. A run that can't start says so too ("Sorry,
+  I can't do that yet. Add your Groq API key in Settings.").
+
+The done line is written before the run, so it may be more specific than what was
+seen; it is spoken only when the run ended "done". Costs ~25 output tokens a plan.
+
+- **Output only.** Nothing listens for a spoken answer: approval is still a tap (D15,
+  D23). The approval line names where to answer, so a spoken "yes" is never invited.
+- **Untrusted text, framed and cut short.** The approval and "got stuck" lines include
+  a step description, which can carry text from another app's screen once the plan is
+  revised (D16). It is spoken inside a fixed frame and cut to 120 characters; speaking
+  it gives it no new power. The planner's own lines see only the user's goal.
+- **Quiet when the mic opens.** Speech stops the moment listening starts, so the
+  recogniser never hears the agent; the wake word (D32) only listens when idle.
+- **Engine:** Android `TextToSpeech` (whatever engine the phone has, usually Google's,
+  offline once its voice is installed). No new permission, no new dependency, no cloud
+  call of our own. Music ducks while it speaks.
+- **One place:** `Speaker` watches `AgentUiController.state`, so bubble, home screen and
+  PC-mode runs all speak; the wording is the pure function `ui/Replies.kt`, unit-tested.
+  On by default; Settings → Voice → **Talk back** turns it off.
+
+Not done: the agent does not answer questions or read screen content aloud — it reports
+on its own run. The PC harness (`agent.ps1`, `executor.server`) does not speak.

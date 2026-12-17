@@ -65,6 +65,7 @@ class AgentService : AccessibilityService(), Device {
     override fun onServiceConnected() {
         instance = this
         _connected.value = true
+        Speaker.attach(this)
         val b = BubbleController(this).also { bubble = it }
         b.sync()
         scope = MainScope().also { s ->

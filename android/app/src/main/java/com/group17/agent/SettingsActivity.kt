@@ -19,6 +19,8 @@ class SettingsActivity : ComponentActivity() {
             geminiKey = s.geminiKey, groqKey = s.groqKey,
             geminiModel = s.geminiModel, groqModel = s.groqModel,
             llmVerifier = s.llmVerifier, pcMode = s.pcMode,
+            plannerProvider = s.plannerProvider, plannerGroqKey = s.plannerGroqKey,
+            plannerGroqModel = s.plannerGroqModel, speakReplies = s.speakReplies,
         )
         setContent {
             AgentTheme {
@@ -28,6 +30,9 @@ class SettingsActivity : ComponentActivity() {
                         s.geminiKey = f.geminiKey; s.groqKey = f.groqKey
                         s.geminiModel = f.geminiModel; s.groqModel = f.groqModel
                         s.llmVerifier = f.llmVerifier; s.pcMode = f.pcMode
+                        s.plannerProvider = f.plannerProvider; s.plannerGroqKey = f.plannerGroqKey
+                        s.plannerGroqModel = f.plannerGroqModel
+                        s.speakReplies = f.speakReplies
                     },
                     onBack = ::finish,
                 )

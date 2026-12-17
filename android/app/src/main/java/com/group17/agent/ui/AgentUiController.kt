@@ -17,6 +17,8 @@ data class RunSummary(
     val steps: List<StepRecord>,
     /** Why it stopped, in user words, when it failed with an error. */
     val reason: String? = null,
+    /** What to say if it succeeded, written by the planner (D33). */
+    val doneReply: String? = null,
 ) {
     val succeeded get() = stopped == "done"
 }
@@ -33,6 +35,10 @@ data class BubbleState(
     val status: String = "",
     val steps: List<StepRecord> = emptyList(),
     val approvalQuestion: String? = null,
+    /** The planner's spoken acknowledgement (D33): null until the plan is made,
+     *  blank if the planner wrote none. */
+    val reply: String? = null,
+    val doneReply: String? = null,
     /** PC mode (dev harness): the run is on the PC, and so is its approval (D23). */
     val onPc: Boolean = false,
     val lastResult: RunSummary? = null,
@@ -80,7 +86,13 @@ object AgentUiController {
         it.copy(
             phase = BubblePhase.WORKING, goal = goal, transcript = "",
             status = "", steps = emptyList(), approvalQuestion = null, onPc = onPc,
+            reply = null, doneReply = null,
         )
+    }
+
+    /** The plan is made: what to say now and when done (D33). */
+    fun planned(reply: String, doneReply: String) = _state.update {
+        if (it.running) it.copy(reply = reply, doneReply = doneReply) else it
     }
 
     /**
@@ -112,8 +124,10 @@ object AgentUiController {
     fun runFinished(result: RunResult, reason: String? = null) =
         runFinished(result.stopped, result.steps, reason)
 
-    fun runFinished(stopped: String, steps: List<StepRecord>, reason: String? = null) = _state.update {
-        val summary = RunSummary(it.goal, stopped, steps, reason)
+    fun runFinished(
+        stopped: String, steps: List<StepRecord>, reason: String? = null, doneReply: String? = null,
+    ) = _state.update {
+        val summary = RunSummary(it.goal, stopped, steps, reason, doneReply ?: it.doneReply)
         it.copy(
             phase = BubblePhase.DONE, approvalQuestion = null, lastResult = summary, steps = steps,
             history = (listOf(summary) + it.history).take(HISTORY_LIMIT),

@@ -89,6 +89,10 @@ class Plan:
     subgoals: list[Subgoal] = field(default_factory=list)
     cursor: int = 0
     status: PlanStatus = PlanStatus.PLANNING
+    # What the agent says out loud when planned / when done (D33). Written by the
+    # model from the goal alone; spoken by the phone app, never acted on.
+    reply: str = ""
+    done_reply: str = ""
 
     # --- cursor helpers -------------------------------------------------
     @property
@@ -112,6 +116,8 @@ class Plan:
             "goal": self.goal,
             "status": self.status.value,
             "cursor": self.cursor,
+            "reply": self.reply,
+            "done_reply": self.done_reply,
             "subgoal_count": len(self.subgoals),
             "subgoals": [s.to_dict() for s in self.subgoals],
         }

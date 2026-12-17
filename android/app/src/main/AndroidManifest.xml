@@ -14,6 +14,10 @@
         <intent>
             <action android:name="android.speech.RecognitionService" />
         </intent>
+        <!-- Android 11+: to find the text-to-speech engine for talking back (D33). -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
         <!-- To find installed apps by their label for "open <app>" (D20). -->
         <intent>
             <action android:name="android.intent.action.MAIN" />

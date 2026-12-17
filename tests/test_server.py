@@ -24,7 +24,7 @@ class FakeLoop:
         self.on_step(StepRecord(1, "s0", "open chrome", "launch app", "advance"))
         if self.sensitive and not self.gate(SimpleNamespace(description="Pay now")):
             return SimpleNamespace(stopped="denied")
-        return SimpleNamespace(stopped="done")
+        return SimpleNamespace(stopped="done", plan=SimpleNamespace(done_reply="Chrome is open."))
 
 
 @pytest.fixture
@@ -76,6 +76,7 @@ def test_task_runs_and_reports_steps(serve):
     s = _wait_done(base)
     assert s["state"] == "done" and s["stopped"] == "done"
     assert s["goal"] == "open chrome" and s["steps"][0]["update"] == "advance"
+    assert s["done_reply"] == "Chrome is open."
 
 
 def test_rejects_bad_goal(serve):

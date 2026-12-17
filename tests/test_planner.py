@@ -61,6 +61,16 @@ class TestDecompose:
         assert len(plan.subgoals) == 1
         assert plan.active is not None
 
+    def test_spoken_lines_are_one_short_line(self):
+        d = four_step()
+        d["reply"] = "Sure,\n  booking a cab."
+        d["done_reply"] = "x" * 300
+        plan = planner(d).decompose("book a cab")
+        assert plan.reply == "Sure, booking a cab."
+        assert len(plan.done_reply) == 120
+        assert plan.to_dict()["reply"] == "Sure, booking a cab."
+        assert planner().decompose("do the thing").reply == ""
+
     def test_sensitive_first_subgoal_gates_immediately(self):
         d = {"subgoals": [{"id": "s0", "description": "pay now",
                            "success_hint": "paid", "requires_confirmation": True}]}

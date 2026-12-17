@@ -18,7 +18,8 @@ cleared by the phone, by voice, or by anything the screen says (D16).
 Endpoints (JSON):
     GET  /health  -> {"ok": true, "busy": bool}
     POST /task    {"goal": "..."} -> 202 {"id": n} | 409 busy | 400 bad goal
-    GET  /status  -> {"id", "goal", "state", "stopped", "steps": [...], "awaiting_confirmation"}
+    GET  /status  -> {"id", "goal", "state", "stopped", "steps": [...], "awaiting_confirmation",
+                      "done_reply"}   (done_reply: what the phone says when done, D33)
 """
 
 from __future__ import annotations
@@ -49,7 +50,7 @@ class AgentServer:
         self._lock = threading.Lock()
         self._task_id = 0
         self.state = {"id": 0, "goal": "", "state": "idle", "stopped": "",
-                      "steps": [], "awaiting_confirmation": None}
+                      "steps": [], "awaiting_confirmation": None, "done_reply": ""}
 
     @property
     def busy(self) -> bool:
@@ -62,7 +63,8 @@ class AgentServer:
                 return None
             self._task_id += 1
             self.state = {"id": self._task_id, "goal": goal, "state": "running",
-                          "stopped": "", "steps": [], "awaiting_confirmation": None}
+                          "stopped": "", "steps": [], "awaiting_confirmation": None,
+                          "done_reply": ""}
             tid = self._task_id
         threading.Thread(target=self._run, args=(tid, goal), daemon=True).start()
         return tid
@@ -91,15 +93,19 @@ class AgentServer:
 
     def _run(self, tid: int, goal: str) -> None:
         print(f"\n>>> task {tid} from phone: {goal!r}")
+        done_reply = ""
         try:
             result = self._factory(self._gate, self._on_step).run(goal)
             final, stopped = "done", result.stopped
+            plan = getattr(result, "plan", None)
+            done_reply = getattr(plan, "done_reply", "") or ""
         except Exception as e:  # report, don't kill the server
             log.exception("task %d failed", tid)
             final, stopped = "failed", f"error: {e}"
         with self._lock:
             self.state["state"] = final
             self.state["stopped"] = stopped
+            self.state["done_reply"] = done_reply
         print(f"<<< task {tid} ended: {stopped}")
 
 

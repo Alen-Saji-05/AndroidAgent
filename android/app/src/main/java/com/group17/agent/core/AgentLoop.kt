@@ -37,6 +37,8 @@ data class RunResult(
 interface LoopListener {
     fun onStatus(text: String) {}
     fun onStep(rec: StepRecord) {}
+    /** The plan is made: its spoken reply can be said now (D33). */
+    fun onPlan(plan: Plan) {}
     /** Sensitive step: block until the USER answers. True = approved. */
     fun confirm(subgoal: Subgoal): Boolean = false
 }
@@ -74,6 +76,7 @@ class AgentLoop(
         listener.onStatus("Planning…")
         val plan = try { timed("plan") { planner.decompose(goal) } }
                    catch (e: Exception) { listener.onStatus("Planning failed: ${e.message}"); return end(null, "error") }
+        listener.onPlan(plan)
         val apps by lazy { device.launchableApps() }
         val launched = HashSet<String>()
         var lastAction = ""

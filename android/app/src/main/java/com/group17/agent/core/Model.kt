@@ -64,7 +64,10 @@ data class Subgoal(
     var attempts: Int = 0,
 )
 
-class Plan(val goal: String, var subgoals: MutableList<Subgoal>) {
+/** [reply] and [doneReply]: what the agent says out loud when the plan is made and
+ *  when the task is done (D33). Written by the planner from the goal alone. */
+class Plan(val goal: String, var subgoals: MutableList<Subgoal>,
+           val reply: String = "", val doneReply: String = "") {
     var cursor = 0
     var status = PlanStatus.IN_PROGRESS
     val active: Subgoal? get() = subgoals.getOrNull(cursor)

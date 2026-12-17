@@ -26,7 +26,7 @@ Five modules exist so far:
   Planner, which decides (D24).
 - **`android/`** — the on-device agent app (D28): `AgentService` (AccessibilityService) reads
   the tree and acts; `core/` is a pure-Kotlin port of planner/grounder/verifier/loop with the
-  same prompts. Voice input, approval panel. PC mode still sends commands to `executor.server`.
+  same prompts. Voice input, spoken replies (D33), approval panel. PC mode still sends commands to `executor.server`.
   Keep the Python and Kotlin prompts/rules in step when changing either.
 
 No shared state/memory module, on-device models, or on-device vision yet.

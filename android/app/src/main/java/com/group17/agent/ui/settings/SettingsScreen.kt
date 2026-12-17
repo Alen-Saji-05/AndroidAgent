@@ -58,6 +58,10 @@ data class SettingsForm(
     val groqModel: String = "",
     val llmVerifier: Boolean = true,
     val pcMode: Boolean = false,
+    val plannerProvider: String = "groq",
+    val plannerGroqKey: String = "",
+    val plannerGroqModel: String = "",
+    val speakReplies: Boolean = true,
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -69,11 +73,16 @@ fun SettingsScreen(initial: SettingsForm, onSave: (SettingsForm) -> Unit, onBack
     var groqModel by rememberSaveable { mutableStateOf(initial.groqModel) }
     var llmVerifier by rememberSaveable { mutableStateOf(initial.llmVerifier) }
     var pcMode by rememberSaveable { mutableStateOf(initial.pcMode) }
+    var plannerProvider by rememberSaveable { mutableStateOf(initial.plannerProvider) }
+    var plannerGroqKey by rememberSaveable { mutableStateOf(initial.plannerGroqKey) }
+    var plannerGroqModel by rememberSaveable { mutableStateOf(initial.plannerGroqModel) }
+    var speakReplies by rememberSaveable { mutableStateOf(initial.speakReplies) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
     fun save() {
-        onSave(SettingsForm(geminiKey, groqKey, geminiModel, groqModel, llmVerifier, pcMode))
+        onSave(SettingsForm(geminiKey, groqKey, geminiModel, groqModel, llmVerifier, pcMode,
+            plannerProvider, plannerGroqKey, plannerGroqModel, speakReplies))
         scope.launch { snackbar.showSnackbar("Settings saved") }
     }
 
@@ -116,23 +125,50 @@ fun SettingsScreen(initial: SettingsForm, onSave: (SettingsForm) -> Unit, onBack
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
 
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            Section("Voice")
+            ListItem(
+                headlineContent = { Text("Talk back") },
+                supportingContent = { Text("Say \"On it\", ask for approval and say when it's done. Approvals are still a tap.") },
+                trailingContent = { Switch(checked = speakReplies, onCheckedChange = { speakReplies = it }) },
+            )
+
             if (!pcMode) {
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                Section("Models & keys")
+                Section("Planner")
+                val groqPlans = plannerProvider != "gemini"
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                    SegmentedButton(
+                        selected = groqPlans, onClick = { plannerProvider = "groq" },
+                        shape = SegmentedButtonDefaults.itemShape(0, 2),
+                    ) { Text("Groq") }
+                    SegmentedButton(
+                        selected = !groqPlans, onClick = { plannerProvider = "gemini" },
+                        shape = SegmentedButtonDefaults.itemShape(1, 2),
+                    ) { Text("Gemini") }
+                }
+                Column(
+                    Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (groqPlans) {
+                        SecretField("Planner Groq API key (optional)", plannerGroqKey) { plannerGroqKey = it }
+                        Hint("Blank = use the grounder's Groq key. Groq limits are per account and per " +
+                            "model, so a key from a second Groq account (or another model) adds capacity; " +
+                            "a second key on the same account does not.")
+                        ModelField("Planner model", plannerGroqModel) { plannerGroqModel = it }
+                    } else {
+                        SecretField("Gemini API key", geminiKey) { geminiKey = it }
+                        ModelField("Gemini model", geminiModel) { geminiModel = it }
+                    }
+                }
+                Section("Grounder & verifier")
                 Column(
                     Modifier.padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    SecretField("Gemini API key (planner)", geminiKey) { geminiKey = it }
-                    SecretField("Groq API key (grounder + verifier)", groqKey) { groqKey = it }
-                    OutlinedTextField(
-                        value = geminiModel, onValueChange = { geminiModel = it },
-                        label = { Text("Gemini model") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                    )
-                    OutlinedTextField(
-                        value = groqModel, onValueChange = { groqModel = it },
-                        label = { Text("Groq model") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                    )
+                    SecretField("Groq API key", groqKey) { groqKey = it }
+                    ModelField("Groq model", groqModel) { groqModel = it }
                 }
                 ListItem(
                     headlineContent = { Text("Model-based verifier") },
@@ -175,6 +211,18 @@ private fun Section(title: String) {
 }
 
 @Composable
+private fun ModelField(label: String, value: String, onChange: (String) -> Unit) = OutlinedTextField(
+    value = value, onValueChange = onChange,
+    label = { Text(label) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+)
+
+@Composable
+private fun Hint(text: String) = Text(
+    text, style = MaterialTheme.typography.bodySmall,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+)
+
+@Composable
 private fun SecretField(label: String, value: String, onChange: (String) -> Unit) {
     var shown by rememberSaveable { mutableStateOf(false) }
     OutlinedTextField(
@@ -196,7 +244,8 @@ private fun SecretField(label: String, value: String, onChange: (String) -> Unit
 @Preview(name = "Settings · light", showBackground = true)
 @Composable
 private fun PreviewSettings() = AgentTheme(dynamicColor = false) {
-    SettingsScreen(SettingsForm(geminiModel = "gemini-flash-lite-latest", groqModel = "openai/gpt-oss-120b"), {}, {})
+    SettingsScreen(SettingsForm(geminiModel = "gemini-flash-lite-latest", groqModel = "openai/gpt-oss-120b",
+        plannerGroqModel = "openai/gpt-oss-120b"), {}, {})
 }
 
 @Preview(name = "Settings · PC · dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)

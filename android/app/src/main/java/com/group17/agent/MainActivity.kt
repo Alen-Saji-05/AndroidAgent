@@ -39,6 +39,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        Speaker.attach(this)        // PC-mode runs talk back too, with no service on
         setContent {
             AgentTheme {
                 val state by vm.state.collectAsStateWithLifecycle()

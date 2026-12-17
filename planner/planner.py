@@ -55,7 +55,8 @@ class Planner:
             # A backend that returns nothing still yields a runnable one-step plan.
             subgoals = [Subgoal(id="s0", description=goal,
                                 success_hint="the task appears complete")]
-        plan = Plan(goal=goal, subgoals=subgoals, cursor=0, status=PlanStatus.IN_PROGRESS)
+        plan = Plan(goal=goal, subgoals=subgoals, cursor=0, status=PlanStatus.IN_PROGRESS,
+                    reply=_spoken(raw.get("reply")), done_reply=_spoken(raw.get("done_reply")))
         self._enter_active(plan)
         log.info("decomposed %r into %d subgoals", goal, len(subgoals))
         return plan
@@ -213,3 +214,11 @@ class Planner:
             conf = " (needs confirmation)" if s.requires_confirmation else ""
             lines.append(f"{mark} {s.id} [{s.status.value}] {s.description}{conf}")
         return "\n".join(lines)
+
+
+SPOKEN_MAX = 120
+
+
+def _spoken(s) -> str:
+    """A model-written line to speak (D33): one line, cut short. Blank if absent."""
+    return " ".join(str(s or "").split())[:SPOKEN_MAX]

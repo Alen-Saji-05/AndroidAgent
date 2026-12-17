@@ -91,7 +91,7 @@ Takes a command like *"Book a cab to the airport"* and:
 | Android | Android SDK 34, ADB (USB / wireless), Gradle 8.7, Accessibility Service, UIAutomator; companion app in Kotlin |
 | ML | PyTorch, OpenCV, ultralytics (YOLOv8) |
 | Perception | Accessibility tree via `uiautomator dump` (primary); OmniParser v2 icon detector + RapidOCR/ONNX (vision fallback); ML Kit (on-device OCR, planned) |
-| LLM | Gemini Flash (planner), Groq `gpt-oss-120b` (grounder + verifier); on-device Llama/Gemma is the target |
+| LLM | Groq `gpt-oss-120b` (app: planner, grounder, verifier; D29), Gemini Flash (PC harness planner, selectable in the app); on-device Llama/Gemma is the target |
 | Storage | SQLite / Room |
 | VCS | Git & GitHub |
 

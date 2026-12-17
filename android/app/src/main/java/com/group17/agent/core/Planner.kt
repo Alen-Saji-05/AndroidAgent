@@ -27,8 +27,9 @@ Rules:
 - Each subgoal needs a success_hint: a short, observable description of what the screen will show once it is done.
 - $SENSITIVE_POLICY
 - Never include logging in, entering passwords, or solving CAPTCHAs as something you do yourself; if needed, make it a confirmation-required subgoal for the user.
+- Also write what a friendly voice assistant would say out loud, in plain words: "reply", one short sentence acknowledging the request (e.g. "Sure, searching for pizza in Chrome."), and "done_reply", one short sentence to say once it is finished (e.g. "Here are the pizza results in Chrome."). Under 12 words each. Do not mention subgoals, steps, or the screen.
 
-Return JSON only: {"subgoals": [{"id": "s0", "description": "...", "success_hint": "...", "requires_confirmation": false}]}"""
+Return JSON only: {"reply": "...", "done_reply": "...", "subgoals": [{"id": "s0", "description": "...", "success_hint": "...", "requires_confirmation": false}]}"""
 
 private val REASSESS_SYSTEM = """You are the Planner for an on-device Android agent. Execution is underway. You are given the goal, the current plan with a cursor on the active subgoal, the latest screen contents, the last action taken, and the Verifier's report. Decide what to do next.
 
@@ -47,7 +48,10 @@ When revising, only rewrite the road ahead; do not touch already-satisfied subgo
 Return JSON only: {"kind": "...", "reason": "...", "revised_subgoals": [...]}"""
 
 class Planner(private val llm: LlmClient, private val maxAttempts: Int = 4) {
-    companion object { const val MAX_SUBGOALS = 20 }
+    companion object {
+        const val MAX_SUBGOALS = 20
+        const val SPOKEN_MAX = 120
+    }
 
     fun decompose(goal: String): Plan {
         val g = goal.trim()
@@ -57,10 +61,13 @@ class Planner(private val llm: LlmClient, private val maxAttempts: Int = 4) {
         if (subgoals.isEmpty()) {
             subgoals = mutableListOf(Subgoal("s0", g, "the task appears complete"))
         }
-        val plan = Plan(g, subgoals)
+        val plan = Plan(g, subgoals, spoken(raw.optString("reply")), spoken(raw.optString("done_reply")))
         enterActive(plan)
         return plan
     }
+
+    /** A model-written line to speak (D33): one line, cut short. Blank if absent. */
+    private fun spoken(s: String?) = s.orEmpty().replace(Regex("\\s+"), " ").trim().take(SPOKEN_MAX)
 
     fun reassess(plan: Plan, screen: Screen, lastAction: String, verifierReport: String): PlanUpdate {
         if (plan.active == null) {

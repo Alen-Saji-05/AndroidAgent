@@ -5,7 +5,7 @@ screen through its **AccessibilityService**, decides each step with the models, 
 and types, checks the result, and asks you before anything sensitive. No PC, no ADB.
 
 ```
-voice/text ─► Planner (Gemini) ─► loop ─┬─► AgentService.snapshot()  accessibility tree ─► Screen
+voice/text ─► Planner (Groq) ─► loop ─┬─► AgentService.snapshot()  accessibility tree ─► Screen
                                         ├─► Grounder (Groq)           which element, which action
                                         ├─► confirmation gate         the bubble: Approve / Deny
                                         ├─► AgentService.perform()    gesture / set text / launch
@@ -20,6 +20,7 @@ voice/text ─► Planner (Gemini) ─► loop ─┬─► AgentService.snapsho
 | `AgentService.kt` | AccessibilityService: tree snapshot, gestures, set text, launch; owns the bubble and routes approvals to it |
 | `AssistActivity.kt` | the assist gesture's entry point: summons the bubble (D31) |
 | `WakeWordService.kt` | optional "Hey Agent" wake word: Vosk, offline, in a microphone foreground service (D32) |
+| `Speaker.kt`, `ui/Replies.kt` | talking back (D33): phone text-to-speech says "On it", asks for approval, says how the run ended; `Replies` is the wording |
 | `AgentRunner.kt` | runs one task on a worker thread, wires core ↔ service ↔ UI |
 | `MainActivity.kt`, `SettingsActivity.kt` | thin hosts for the Compose screens below |
 | `ui/AgentUiController.kt` | the UI's single source of truth: one `StateFlow<BubbleState>` that the bubble and the home screen both observe |
@@ -40,7 +41,8 @@ The core is a port of the Python modules (`planner/`, `executor/`, `verifier/`,
    ```powershell
    adb install -r app\build\outputs\apk\debug\app-debug.apk
    ```
-2. Open **Agent** → **Settings**, enter your Gemini and Groq API keys, Save.
+2. Open **Agent** → **Settings**, enter your Groq API key, Save. Optionally give the
+   planner its own Groq key, or switch the planner to Gemini (then a Gemini key).
 3. Tap the red status line → Android's Accessibility settings → **Agent** → turn it on.
    Android shows a strong warning: the service can see and control the screen. That
    is exactly what it is for — read it.
@@ -58,6 +60,14 @@ The core is a port of the Python modules (`planner/`, `executor/`, `verifier/`,
 | Working | a pill at the bottom: the orb, "step N", what the agent is doing, **Stop**. Tap the text for the list of steps. Agent taps that land on the pill pass through to the app. |
 | Approval | for a sensitive step (payment, message, OTP, delete): the screen dims, the orb turns red/orange and freezes, and a card asks **Deny / Approve**. |
 | Result | the pill shows ✓/✗ and why it stopped, for 4 seconds (tap to dismiss), then the resting orb. |
+
+**It talks back** (D33), like a voice assistant: "Sure, searching for pizza in Chrome."
+once it has a plan, "Before I pay ₹200, I need your okay. Tap Approve to go ahead, or Deny
+to stop." for a sensitive step, and "Here are the pizza results in Chrome." / "Okay, I've
+stopped." / "Sorry, I got stuck trying to …" when it ends. The planner writes the opening
+and closing lines; the rest is fixed wording in `ui/Replies.kt`. Spoken through the phone's own text-to-speech, ducking music; it
+stops talking the moment the mic opens. It never listens for an answer: approval is
+still a tap. Turn it off in Settings → Voice → **Talk back**.
 
 **Calling it from anywhere.** Make Agent the phone's digital assistant (home screen
 card → Set up, D31) and long-press power or swipe up from a bottom corner. Or switch on
@@ -90,6 +100,18 @@ reaches every control; the approval card is announced as it appears.
 - **Keys** are in app-private storage, excluded from backup. Screen text of the app
   being controlled is sent to Gemini/Groq to decide each step (see D10).
 
+## Models and keys (D29)
+
+| Role | Default | Key |
+|---|---|---|
+| Planner | Groq `openai/gpt-oss-120b` (Gemini selectable) | Planner Groq key, or the main Groq key if blank |
+| Grounder + verifier | Groq `openai/gpt-oss-120b` | Main Groq key |
+
+Groq rate limits are **per account and per model**, not per key: a second key adds
+capacity only if it comes from another Groq account, or if the planner uses a
+different model. Busy (503) and rate-limited (429) responses are retried twice with
+backoff before a run ends with a message.
+
 ## v1 limits
 
 - **Accessibility tree only.** Screens with no tree or poor labels (games, canvas
@@ -105,6 +127,6 @@ cd android; .\gradlew.bat testDebugUnitTest
 ```
 
 JVM tests: tree parsing, launch-by-label (whole app names only, D30), planner gate,
-verifier, and the loop on a fake device with scripted models. The UI
+verifier, retry policy, and the loop on a fake device with scripted models. The UI
 has `@Preview`s for every bubble state and screen (light, dark, large font); open
 them in Android Studio.

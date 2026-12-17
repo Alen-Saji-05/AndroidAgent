@@ -5,6 +5,22 @@ Dated, append-only. Newest first. Milestones are summarised in
 
 ---
 
+## 17 December - The agent talks back
+
+On the user's request ([D33](decisions.md)): the phone app now speaks a short reply when
+a run starts ("On it."), when a sensitive step needs approval (and says to tap Approve or
+Deny), and when it ends ("Done.", "Stopped.", or the error line). Phone TTS, output only;
+speech stops when the mic opens. Settings → Voice → Talk back (on by default).
+
+Then, "talk more like Google Assistant": the planner now also writes a spoken
+acknowledgement and a success line (`reply`, `done_reply`; Python and Kotlin prompts in
+step), so it says "Sure, booking an Uber to the airport." and "Your Uber to the airport
+is booked." Approvals ask "Before I …, I need your okay"; failures apologise and name the
+step it got stuck on. Gemini skipped `done_reply` until it was made required in the schema.
+Tests: 151 Python, Android unit tests green; installed on the phone, not yet heard.
+
+---
+
 ## 17 December - "Hey Agent" wake word (optional)
 
 Added on the user's request ([D32](decisions.md)), reversing D31's "no wake word": a
@@ -65,7 +81,25 @@ Same day, a separate failure: "Planning failed: HTTP 400 … Failed to generate 
 Groq's JSON mode, on a message command with abusive text; most likely the model answered
 in prose (a refusal). Not changed yet: 400s are not retried and the raw error is shown.
 
-Tests: Python **150**, Kotlin **20** pass.
+Tests: Python **150**, Kotlin **21** pass.
+
+---
+
+## 16 December - App crash on Gemini 503; planner moved to Groq
+
+**Crash.** The app died mid-task: logcat showed an uncaught `LlmException: HTTP 503 ... high
+demand` from Gemini during `Planner.reassess`. The catch had already been added (commit
+a0e9508) but the phone ran the build from before it. Installed the current build; no crashes
+on launch.
+
+**Retries.** Model calls now retry 429 / 5xx / transport errors twice (1.5s, 4s backoff);
+401/403/400 fail at once. New `RetryPolicyTest`.
+
+**Planner on Groq** ([D29](decisions.md)). Settings gain a planner provider (Groq default,
+Gemini selectable), a separate planner Groq key (blank = main key) and a planner model.
+Groq limits are per account and per model, so a second key only helps from another account.
+
+Kotlin tests: **20** pass.
 
 ---
 

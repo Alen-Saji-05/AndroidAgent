@@ -152,6 +152,14 @@ class PlannerTest {
         repeat(2) { p.apply(pl, PlanUpdate(UpdateKind.RETRY)) }
         assertEquals(PlanStatus.BLOCKED, pl.status)
     }
+    @Test fun spokenLinesAreOneShortLine() {
+        val raw = """{"reply":"Sure,\n  searching for pizza.","done_reply":"${"x".repeat(300)}",""" +
+            """"subgoals":[{"description":"Search","success_hint":"results"}]}"""
+        val pl = Planner(Scripted("operates" to listOf(raw))).decompose("pizza")
+        assertEquals("Sure, searching for pizza.", pl.reply)
+        assertEquals(Planner.SPOKEN_MAX, pl.doneReply.length)
+        assertEquals("", Planner(Scripted("operates" to listOf(plan("""{"description":"X","success_hint":"y"}""")))).decompose("x").reply)
+    }
 }
 
 class VerifierTest {
@@ -231,5 +239,16 @@ class AgentLoopTest {
         val llm = Scripted("operates" to listOf(planOne))
         val r = loop(llm, FakeDevice(ArrayDeque(listOf(null)))).run("search")
         assertEquals("unreadable", r.stopped)
+    }
+}
+
+class RetryPolicyTest {
+    @Test fun transientFailuresRetryOthersFailFast() {
+        assertTrue(isRetryable(java.net.SocketTimeoutException("timeout")))
+        assertTrue(isRetryable(LlmException("HTTP 503: high demand", 503)))
+        assertTrue(isRetryable(LlmException("HTTP 429: rate limit", 429)))
+        assertFalse(isRetryable(LlmException("HTTP 401: bad key", 401)))
+        assertFalse(isRetryable(LlmException("HTTP 400: bad request", 400)))
+        assertFalse(isRetryable(LlmException("Gemini API key not set")))
     }
 }

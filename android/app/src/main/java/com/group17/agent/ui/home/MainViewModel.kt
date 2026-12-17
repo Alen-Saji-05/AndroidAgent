@@ -110,7 +110,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 pcMode = s.pcMode,
                 micGranted = ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
                     PackageManager.PERMISSION_GRANTED,
-                keysMissing = !s.pcMode && (s.geminiKey.isBlank() || s.groqKey.isBlank()),
+                keysMissing = !s.pcMode && s.missingKeys() != null,
                 bubbleEnabled = s.bubbleEnabled,
                 isAssistant = isAssistant(),
                 wakeWordEnabled = s.wakeWordEnabled,
@@ -318,7 +318,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 when (s.optString("state")) {
                     "running" -> AgentUiController.pcSnapshot(steps, awaiting)
                     else -> {
-                        AgentUiController.runFinished(s.optString("stopped").ifEmpty { s.optString("state") }, steps)
+                        AgentUiController.runFinished(
+                            s.optString("stopped").ifEmpty { s.optString("state") }, steps,
+                            doneReply = s.optString("done_reply").take(120).ifBlank { null },
+                        )
                         return@launch
                     }
                 }
