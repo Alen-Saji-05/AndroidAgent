@@ -11,8 +11,8 @@ android {
         applicationId = "com.group17.agent"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.1"
+        versionCode = 2
+        versionName = "0.2"
         // Phones are ARM. Vosk ships ~10 MB of native code per CPU type, so
         // leave out x86/MIPS (old emulators; newer ones translate ARM).
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
