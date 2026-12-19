@@ -33,10 +33,25 @@ from .adb import ADBError, SubprocessADB, find_adb
 
 def _confirm(subgoal) -> bool:
     print(f"\n  [CONFIRM] sensitive step {subgoal.id}: {subgoal.description}")
+    detail = getattr(subgoal, "confirm_detail", "")
+    if detail:
+        print(f"  contact: {detail}")
     try:
         return input("  proceed? [y/N] ").strip().lower() in ("y", "yes")
     except EOFError:
         return False
+
+
+def _choose_contact(candidates):
+    """Several contacts fit the name: the user picks, we never guess."""
+    print("\n  Which contact do you mean?")
+    for i, c in enumerate(candidates, 1):
+        print(f"    {i}. {c.shown()}")
+    try:
+        n = int(input("  number (blank to cancel): ").strip())
+    except (ValueError, EOFError):
+        return None
+    return candidates[n - 1] if 1 <= n <= len(candidates) else None
 
 
 def add_agent_args(ap: argparse.ArgumentParser) -> None:
@@ -59,6 +74,12 @@ def add_agent_args(ap: argparse.ArgumentParser) -> None:
     ap.add_argument("--perception", choices=["auto", "tree", "vision"], default="auto",
                     help="screen reading: accessibility tree with vision fallback (auto), "
                          "tree only, or vision only")
+    ap.add_argument("--remember", action="store_true",
+                    help="long-term memory (opt-in): recall similar past runs and save this one "
+                         "to a local file; manage it with `python -m memory`")
+    ap.add_argument("--contacts", action="store_true",
+                    help="resolve people named in a command ('call Mom') against the phone's "
+                         "contacts, read over ADB and matched locally; calls/sends always ask first")
     ap.add_argument("-v", "--verbose", action="store_true")
 
 
@@ -138,9 +159,22 @@ def build_loop(args, adb, *, confirm=None, on_step=None):
                 HeuristicVerifier() if choice == "heuristic" else default_verifier())
     print(f"grounder: {type(grounder).__name__} | verifier: {type(verifier).__name__}")
 
+    store = None
+    if getattr(args, "remember", False):
+        from memory import MemoryStore
+        store = MemoryStore()
+        print(f"memory: on ({store.path})")
+    book = None
+    if getattr(args, "contacts", False):
+        from memory import ContactBook, load_adb_contacts
+        found = load_adb_contacts(adb)
+        aliases = store.aliases() if store is not None else {}
+        book = ContactBook(found, aliases)
+        print(f"contacts: {len(book)} read on this device (matched locally, never sent to a model)")
     return AgentLoop(Planner(), executor, perceive, grounder=grounder,
                      confirm_cb=confirm, max_steps=args.max_steps, on_step=on_step,
-                     verifier=verifier)
+                     verifier=verifier, store=store, contacts=book,
+                     choose_contact=_choose_contact)
 
 
 def print_result(result) -> None:
@@ -150,7 +184,10 @@ def print_result(result) -> None:
         print(f"      action: {r.action or '(none)'}   -> {r.update}")
         if r.note:
             print(f"      verify: {r.note}" if r.verdict else f"      note:   {r.note}")
-    print(f"\nended: {result.stopped} | plan: {result.plan.status.value} | steps: {len(result.steps)}")
+    plan = result.plan.status.value if result.plan else "none"
+    print(f"\nended: {result.stopped} | plan: {plan} | steps: {len(result.steps)}")
+    if result.stopped == "ambiguous":
+        print("note:  more than one contact fits that name and none was chosen, so nothing ran")
     if result.timings:
         print(f"time:  {result.timing_summary()}")
 

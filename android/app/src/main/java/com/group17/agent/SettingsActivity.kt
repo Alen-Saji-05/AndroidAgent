@@ -21,6 +21,9 @@ class SettingsActivity : ComponentActivity() {
             llmVerifier = s.llmVerifier, pcMode = s.pcMode,
             plannerProvider = s.plannerProvider, plannerGroqKey = s.plannerGroqKey,
             plannerGroqModel = s.plannerGroqModel, speakReplies = s.speakReplies,
+            // On only if the permission is still granted (the user can revoke it in system settings).
+            contactsEnabled = s.contactsEnabled && ContactsRepository.granted(this),
+            contactAliases = s.contactAliases,
         )
         setContent {
             AgentTheme {
@@ -33,6 +36,7 @@ class SettingsActivity : ComponentActivity() {
                         s.plannerProvider = f.plannerProvider; s.plannerGroqKey = f.plannerGroqKey
                         s.plannerGroqModel = f.plannerGroqModel
                         s.speakReplies = f.speakReplies
+                        s.contactsEnabled = f.contactsEnabled; s.contactAliases = f.contactAliases
                     },
                     onBack = ::finish,
                 )

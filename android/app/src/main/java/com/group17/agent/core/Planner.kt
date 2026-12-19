@@ -53,10 +53,11 @@ class Planner(private val llm: LlmClient, private val maxAttempts: Int = 4) {
         const val SPOKEN_MAX = 120
     }
 
-    fun decompose(goal: String): Plan {
+    fun decompose(goal: String, context: String? = null): Plan {
         val g = goal.trim()
         require(g.isNotEmpty()) { "goal is empty" }
-        val raw = llm.chatJson(DECOMPOSE_SYSTEM, "User instruction: $g")
+        val user = "User instruction: $g" + if (context.isNullOrBlank()) "" else "\n\nContext:\n${context.trim()}"
+        val raw = llm.chatJson(DECOMPOSE_SYSTEM, user)
         var subgoals = parseSubgoals(raw.optJSONArray("subgoals"), 0)
         if (subgoals.isEmpty()) {
             subgoals = mutableListOf(Subgoal("s0", g, "the task appears complete"))

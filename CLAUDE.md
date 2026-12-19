@@ -29,7 +29,7 @@ Five modules exist so far:
   same prompts. Voice input, spoken replies (D33), approval panel. PC mode still sends commands to `executor.server`.
   Keep the Python and Kotlin prompts/rules in step when changing either.
 
-No shared state/memory module, on-device models, or on-device vision yet.
+Shared memory (D34) is started: `memory/` has per-run working memory, accessibility-tree screen fingerprints and loop detection, with redaction. Opt-in long-term memory (`--remember`, SQLite, `python -m memory`) is built; contacts (D34, opt-in, matched on the device; the model sees only a name; calls and sends always ask first) are built on both sides; the Kotlin port of long-term memory is planned. No on-device models or on-device vision yet.
 
 The project uses a virtualenv at `.venv/`. **Always invoke it explicitly** — a bare
 `python` hits the system interpreter, which has none of the dependencies.

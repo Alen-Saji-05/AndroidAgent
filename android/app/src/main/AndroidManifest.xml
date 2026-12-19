@@ -3,6 +3,8 @@
 
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Only asked for when the user turns on Settings > Contacts (D34). -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
     <!-- Optional "Hey Agent" wake word (D32): a microphone foreground service
          with its notification, only while the user has it switched on. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />

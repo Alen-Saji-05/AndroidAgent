@@ -120,7 +120,7 @@ Refined from the abstract during implementation:
 | Verifier agent | **Built** — deterministic checks + LLM verdict after every action; confident success skips the planner ([verifier/](verifier/README.md), D24) |
 | Voice input | **Working** — companion app recognises speech on the phone, sends it to the PC agent over `adb reverse` ([android/](android/README.md), D23) |
 | Logging | Per-step transcript (`StepRecord`) with verifier verdicts and per-stage timings; no replay tool yet |
-| Shared state / memory | Not started |
+| Shared state / memory | **Started** - per-run memory, screen fingerprints, loop detection, redaction, opt-in long-term memory in SQLite (Python, D34); contacts built on PC and phone (local matching, approval enforced in the loop); Kotlin port of long-term memory planned |
 | Android app (on-device agent) | **Built** — AccessibilityService + Kotlin port of planner/grounder/verifier/loop; tree-only perception; approval panel ([android/](android/README.md), D28). Not yet run on hardware |
 | Evaluation | Not started — needed for a paper (task suite, success rate, latency) |
 

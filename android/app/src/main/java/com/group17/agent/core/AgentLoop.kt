@@ -41,6 +41,8 @@ interface LoopListener {
     fun onPlan(plan: Plan) {}
     /** Sensitive step: block until the USER answers. True = approved. */
     fun confirm(subgoal: Subgoal): Boolean = false
+    /** Several contacts fit the name: the user picks one. Null = nobody chose (we never guess). */
+    fun chooseContact(candidates: List<Contact>): Contact? = null
 }
 
 class AgentLoop(
@@ -50,6 +52,9 @@ class AgentLoop(
     private val device: Device,
     private val listener: LoopListener,
     private val maxSteps: Int = 25,
+    /** The phone's contacts, matched locally (D34). Called once at the start of a run, on
+     *  the worker thread (reading contacts can be slow). Returns null when contacts are off. */
+    private val contacts: () -> ContactBook? = { null },
 ) {
     companion object {
         const val FAST_ADVANCE_CONFIDENCE = 0.8
@@ -73,8 +78,28 @@ class AgentLoop(
     private fun end(plan: Plan?, why: String) = RunResult(plan, steps.toList(), why, timings.toMap())
 
     fun run(goal: String): RunResult {
+        // Who does the command mean? Matched here, on the phone. The planner is told the
+        // NAME only; the number is shown to the user on the approval step and nowhere else.
+        var contact: Contact? = null
+        val res = if (hasContactIntent(goal)) contacts()?.resolve(goal) else null   // read only when needed
+        when (res?.kind) {
+            ResolutionKind.ONE -> contact = res.contact
+            ResolutionKind.AMBIGUOUS -> {
+                contact = listener.chooseContact(res.contacts)
+                if (contact == null) {
+                    listener.onStatus("More than one contact fits that name, so I didn't run it.")
+                    return end(null, "ambiguous")
+                }
+            }
+            else -> {}
+        }
+        val contactContext = contact?.let {
+            "The user means the phone contact named \"${it.name}\". Search for exactly that " +
+                "name; do not guess another. The phone number is not shown to you."
+        }
+        val approved = HashSet<String>()
         listener.onStatus("Planning…")
-        val plan = try { timed("plan") { planner.decompose(goal) } }
+        val plan = try { timed("plan") { planner.decompose(goal, contactContext) } }
                    catch (e: Exception) { listener.onStatus("Planning failed: ${e.message}"); return end(null, "error") }
         listener.onPlan(plan)
         val apps by lazy { device.launchableApps() }
@@ -95,6 +120,13 @@ class AgentLoop(
             val active = plan.active ?: return end(plan, "done")
             listener.onStatus("Step $step: ${active.description}")
 
+            // --- contacts: a step that calls or sends to the resolved person always needs
+            // the user's approval, whatever the model flagged (D34) ---
+            if (contact != null && active.id !in approved && isReachingStep(active.description)) {
+                active.requiresConfirmation = true
+                active.confirmDetail = contact.shown()
+            }
+
             // --- confirmation gate (D15): nothing runs until the USER approves ---
             if (planner.needsConfirmation(plan)) {
                 screen = null
@@ -103,6 +135,7 @@ class AgentLoop(
                         "user declined confirmation"))
                     return end(plan, "denied")
                 }
+                approved += active.id
                 planner.confirm(plan)
             }
 

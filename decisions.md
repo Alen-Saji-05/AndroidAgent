@@ -840,3 +840,63 @@ seen; it is spoken only when the run ended "done". Costs ~25 output tokens a pla
 
 Not done: the agent does not answer questions or read screen content aloud — it reports
 on its own run. The PC harness (`agent.ps1`, `executor.server`) does not speak.
+
+
+## D34 — Shared memory: run memory, screen memory, long-term memory, contacts
+
+Status: run, screen and long-term memory built (Python). Contacts built on both sides
+(Python harness and the Android app). Not yet built: the Room/Kotlin port of long-term
+memory and the Android memory settings screen.
+
+The architecture always named a "shared state/memory module" and nothing built it. Four
+parts share one `memory/` package and one store interface:
+
+1. **Run memory** (built): the goal and a bounded window of recent steps. The loop writes
+   it after each step; the grounder gets a short summary appended to `last_action`, and
+   the planner gets a loop warning appended to the verifier report. No protocol changed.
+2. **Screen memory from the accessibility tree** (built): `fingerprint()` hashes the
+   package plus the type and short label of each interactable element, with digits
+   normalised and long (content-like) labels dropped, never ids or coordinates. Revisiting
+   one screen 3+ times with no progress adds "try a different approach" to the planner's
+   input. Generic structure only: no per-app rules (CLAUDE.md).
+3. **Long-term memory** (built, Python): finished runs and user facts in a local SQLite file
+   (`.agent_memory/memory.db`, gitignored), opt-in via `--remember`. Recalled by keyword overlap
+   (no model, no network) and handed to the planner's `context` as data; a fact is included only
+   when its key shares a word with the goal, so unrelated personal details never reach a model.
+   Capped at 200 runs. Manage with `python -m memory list|facts|set|delete-run|delete-fact|forget`.
+   A storage or recall failure is logged and never stops a task. Room port planned.
+4. **Contacts** (built, both sides): `memory/contacts.py` and `core/Contacts.kt` (same rules,
+   same scores). Gated first: only commands about reaching someone ("call", "text", "message",
+   ...) touch contacts at all. Match order: a nickname the user wrote (100), full name (90+),
+   one name word (50), one typo or an accent difference (40). Ties return every candidate:
+   the user picks (PC: a numbered prompt; phone: "Did you mean X?" per candidate, at most 3),
+   and with no choice the run stops as `ambiguous` before any model call. We never guess who
+   to call.
+   - **The model gets the name only.** The planner's context is "the user means the contact
+     named X"; the number is held in `Subgoal.confirmDetail` (a plain attribute, not a
+     constructor field, so it is never copied, serialised or put in a prompt).
+   - **Approval is enforced in the loop, not by the model.** Once a contact is resolved, any
+     subgoal that calls, sends, shares or forwards is forced to `requires_confirmation`, even
+     when the planner did not flag it or a mid-run revision adds it. The approval text shows
+     the name and number; it is asked once per step.
+   - **Permission and consent.** `READ_CONTACTS` is requested only when the user turns on
+     Settings > Contacts; revoking it in system settings turns the feature off. The list is
+     read on the worker thread, only when a command is about reaching someone. PC harness:
+     `--contacts` reads over ADB (`content query`), best effort.
+   - **Nicknames** ("mom = Mother") are written by the user (Settings text field; PC:
+     `python -m memory alias`). Kept in their own table, apart from facts, so they are never
+     recalled into a prompt. None are inferred.
+   - Not covered: contacts are matched by name only (no company, email or notes); no
+     phonetic matching beyond one typo; the app has no way yet to edit or add a contact.
+     Tests: `tests/test_contacts.py`, `ContactsTest.kt`.
+
+Rules, enforced in code rather than in prompts:
+- **Redact before storing** (`memory/redact.py`): OTP/PIN-like codes, card and phone-like
+  numbers, and `password: x` are removed; labels are truncated.
+- **Memory never approves anything.** The confirmation gate (D15) is unchanged, and voice
+  is still input only (D23).
+- **Recalled text is data**, marked as such in prompts (D16).
+- On the phone, off until enabled, viewable and erasable by the user.
+
+Switch off with `AgentLoop(memory_enabled=False)`. Tests: `tests/test_memory.py`,
+`tests/test_loop_memory.py`, `tests/test_memory_store.py`.
