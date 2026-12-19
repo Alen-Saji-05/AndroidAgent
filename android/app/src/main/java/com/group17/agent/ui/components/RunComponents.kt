@@ -119,6 +119,7 @@ fun stoppedLabel(stopped: String): String = when (stopped) {
     "denied" -> "Stopped: you denied a step"
     "cancelled" -> "Stopped by you"
     "unreadable" -> "Stopped: couldn't read the screen"
+    "ambiguous" -> "Stopped: more than one contact fits that name"
     "error" -> "Stopped: something went wrong"
     else -> "Finished: $stopped"
 }

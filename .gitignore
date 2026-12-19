@@ -14,3 +14,6 @@ out/
 .env
 *.env
 !.env.example
+
+# long-term memory database (personal data)
+.agent_memory/

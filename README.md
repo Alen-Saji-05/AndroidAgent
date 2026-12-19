@@ -63,7 +63,7 @@ USB or Wi-Fi, from a typed or **spoken** command. The on-device app is the next 
 | Voice input | **Working** — speech recognised on the phone |
 | **On-device app** | **Built** — whole agent on the phone via AccessibilityService, no PC — [android/](android/README.md) |
 | Verifier | **Built** — checks + LLM verdict each step — [verifier/](verifier/README.md) |
-| Shared state & memory | Not started |
+| Shared state & memory | **Started** - run, screen and opt-in long-term memory (Python, `--remember`); contacts built on PC and phone (D34); Android port of long-term memory planned |
 
 ## Quick start
 

@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import com.group17.agent.core.AgentLoop
+import com.group17.agent.core.Contact
 import com.group17.agent.core.GeminiClient
 import com.group17.agent.core.Grounder
 import com.group17.agent.core.GroqClient
@@ -58,7 +59,14 @@ object AgentRunner {
             override fun onStep(rec: StepRecord) {
                 AgentUiController.step(rec); main.post { observer?.onStep(rec) }
             }
-            override fun confirm(subgoal: Subgoal) = service.askApproval(subgoal.description)
+            // A call or message to a contact shows who and which number, so the user
+            // approves exactly what will happen (D34). The detail goes nowhere else.
+            override fun confirm(subgoal: Subgoal) = service.askApproval(
+                if (subgoal.confirmDetail.isBlank()) subgoal.description
+                else "${subgoal.description} — ${subgoal.confirmDetail}")
+            // Several contacts fit: ask about each in turn. We never guess who to call.
+            override fun chooseContact(candidates: List<Contact>): Contact? =
+                candidates.take(MAX_CHOICES).firstOrNull { service.askApproval("Did you mean ${it.shown()}?") }
         }
         val l = AgentLoop(
             planner = Planner(
@@ -67,6 +75,7 @@ object AgentRunner {
             grounder = Grounder(groq),
             verifier = if (s.llmVerifier) LlmVerifier(groq) else HeuristicVerifier(),
             device = service, listener = listener,
+            contacts = { ContactsRepository.book(context) },
         )
         loop = l
         AgentUiController.runStarted(goal)       // the bubble shows the run, Stop → stop()
@@ -81,7 +90,11 @@ object AgentRunner {
             } finally {
                 loop = null
             }
-            val reason = if (result.stopped == "error") friendlyError(lastError) else null
+            val reason = when (result.stopped) {
+                "error" -> friendlyError(lastError)
+                "ambiguous" -> "More than one contact fits that name. Say the full name."
+                else -> null
+            }
             main.postDelayed({ AgentUiController.collapse() }, RESULT_SHOWN_MS)
             AgentUiController.runFinished(result, reason)
             main.post { observer?.onFinished(result) }
@@ -93,6 +106,9 @@ object AgentRunner {
 
     /** How long the bubble shows a run's result before going back to the orb. */
     private const val RESULT_SHOWN_MS = 4000L
+
+    /** How many same-name contacts we will ask about before giving up. */
+    private const val MAX_CHOICES = 3
 
     private val ERROR_STATUS = listOf("Planning failed:", "Planner error:", "Grounder error:")
 

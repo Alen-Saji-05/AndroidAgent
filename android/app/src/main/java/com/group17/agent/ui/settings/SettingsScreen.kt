@@ -1,6 +1,11 @@
 package com.group17.agent.ui.settings
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.content.res.Configuration
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -62,6 +67,8 @@ data class SettingsForm(
     val plannerGroqKey: String = "",
     val plannerGroqModel: String = "",
     val speakReplies: Boolean = true,
+    val contactsEnabled: Boolean = false,
+    val contactAliases: String = "",
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -77,12 +84,23 @@ fun SettingsScreen(initial: SettingsForm, onSave: (SettingsForm) -> Unit, onBack
     var plannerGroqKey by rememberSaveable { mutableStateOf(initial.plannerGroqKey) }
     var plannerGroqModel by rememberSaveable { mutableStateOf(initial.plannerGroqModel) }
     var speakReplies by rememberSaveable { mutableStateOf(initial.speakReplies) }
+    var contactsEnabled by rememberSaveable { mutableStateOf(initial.contactsEnabled) }
+    var contactAliases by rememberSaveable { mutableStateOf(initial.contactAliases) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    // Contacts are only read after the user turns this on AND grants the permission.
+    val contactsPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        contactsEnabled = granted
+        if (!granted) scope.launch { snackbar.showSnackbar("Contacts permission was not granted") }
+    }
 
     fun save() {
         onSave(SettingsForm(geminiKey, groqKey, geminiModel, groqModel, llmVerifier, pcMode,
-            plannerProvider, plannerGroqKey, plannerGroqModel, speakReplies))
+            plannerProvider, plannerGroqKey, plannerGroqModel, speakReplies,
+            contactsEnabled, contactAliases))
         scope.launch { snackbar.showSnackbar("Settings saved") }
     }
 
@@ -134,6 +152,39 @@ fun SettingsScreen(initial: SettingsForm, onSave: (SettingsForm) -> Unit, onBack
             )
 
             if (!pcMode) {
+                HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                Section("Contacts")
+                ListItem(
+                    headlineContent = { Text("Use my contacts") },
+                    supportingContent = {
+                        Text("Lets \"call Mom\" or \"message Rahul\" find the right person. Matching " +
+                            "happens on this phone: the AI models never see your contacts, only the " +
+                            "one name you meant. Calls and messages always ask you first.")
+                    },
+                    trailingContent = {
+                        Switch(checked = contactsEnabled, onCheckedChange = { on ->
+                            when {
+                                !on -> contactsEnabled = false
+                                context.checkSelfPermission(Manifest.permission.READ_CONTACTS) ==
+                                    PackageManager.PERMISSION_GRANTED -> contactsEnabled = true
+                                else -> contactsPermission.launch(Manifest.permission.READ_CONTACTS)
+                            }
+                        })
+                    },
+                )
+                if (contactsEnabled) {
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                        OutlinedTextField(
+                            value = contactAliases, onValueChange = { contactAliases = it },
+                            label = { Text("Nicknames (optional)") },
+                            placeholder = { Text("mom = Mother\nboss = Priya Nair") },
+                            modifier = Modifier.fillMaxWidth(), minLines = 2,
+                        )
+                        Hint("One per line: a word you say = the contact's name. Only nicknames you " +
+                            "write here are used; none are guessed.")
+                    }
+                }
+
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
                 Section("Planner")
                 val groqPlans = plannerProvider != "gemini"

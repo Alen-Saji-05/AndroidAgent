@@ -63,6 +63,16 @@ class Settings(context: Context) {
         get() = p.getBoolean("speak_replies", true)
         set(v) = p.edit().putBoolean("speak_replies", v).apply()
 
+    /** Match people named in a command ("call Mom") against the phone's contacts, on the
+     *  phone (D34). Off by default; needs the READ_CONTACTS permission. */
+    var contactsEnabled: Boolean
+        get() = p.getBoolean("contacts_enabled", false)
+        set(v) = p.edit().putBoolean("contacts_enabled", v).apply()
+    /** The user's own nicknames, one "word = Contact Name" per line. */
+    var contactAliases: String
+        get() = p.getString("contact_aliases", "") ?: ""
+        set(v) = p.edit().putString("contact_aliases", v).apply()
+
     var llmVerifier: Boolean
         get() = p.getBoolean("llm_verifier", true)
         set(v) = p.edit().putBoolean("llm_verifier", v).apply()

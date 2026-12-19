@@ -62,7 +62,11 @@ data class Subgoal(
     var requiresConfirmation: Boolean = false,
     var status: SubgoalStatus = SubgoalStatus.PENDING,
     var attempts: Int = 0,
-)
+) {
+    /** Shown to the user on the approval step (a contact's name and number). Kept out of the
+     *  constructor so it is never copied, printed or put in a prompt (D34). */
+    var confirmDetail: String = ""
+}
 
 /** [reply] and [doneReply]: what the agent says out loud when the plan is made and
  *  when the task is done (D33). Written by the planner from the goal alone. */
