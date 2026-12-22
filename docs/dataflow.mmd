@@ -1,0 +1,47 @@
+%% Autonomous AI Agent Layer for Android (AOSP) — Level-1 Data Flow Diagram
+%% Render at https://mermaid.live or on GitHub.
+flowchart TB
+  User["User<br><small>external entity</small>"]
+  Device["Android device / apps<br><small>external entity</small>"]
+
+  p1(["1.0 Capture command"])
+  p2(["2.0 Plan and track task"])
+  p3(["3.0 Perceive screen"])
+  p4(["4.0 Ground action"])
+  p5(["5.0 Execute action"])
+  p6(["6.0 Verify outcome"])
+  infer(["On-device inference<br><small>LLM · local</small>"])
+
+  d1[("D1 · Plan state")]
+  d2[("D2 · Screen state")]
+  d3[("D3 · Action log")]
+
+  User -->|"command (voice / text)"| p1
+  p1 -->|"goal"| p2
+  p2 -->|"subgoals"| d1
+  d1 -->|"active subgoal"| p4
+  p2 -->|"approval request"| User
+  User -->|"approval"| p2
+  p2 <-->|"reasoning"| infer
+
+  Device -->|"screen / a11y tree"| p3
+  p3 -->|"screen state"| d2
+  d2 -->|"elements"| p4
+  p4 <-->|"reasoning"| infer
+  p4 -->|"action"| p5
+  p5 -->|"gesture / input"| Device
+  p5 -->|"action record"| d3
+
+  d2 -->|"new screen"| p6
+  d1 -->|"success hint"| p6
+  p6 -->|"verdict: advance / replan"| p2
+
+  classDef entity fill:#e4dffb,stroke:#948ad4,color:#312768;
+  classDef proc fill:#d7e6fb,stroke:#6f97d1,color:#1c3f70;
+  classDef model fill:#ccecdf,stroke:#46ab8a,color:#12503d;
+  classDef store fill:#e7e5de,stroke:#b1afa6,color:#38382f;
+
+  class User,Device entity;
+  class p1,p2,p3,p4,p5,p6 proc;
+  class infer model;
+  class d1,d2,d3 store;

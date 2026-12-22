@@ -1,0 +1,1007 @@
+\documentclass[12pt,a4paper,titlepage]{report}
+\usepackage{graphicx}
+\usepackage[left=2.8cm, right=2.2cm, top=3cm, bottom=2.5cm]{geometry}
+\usepackage{latexsym}		% to get LASY symbols
+\usepackage{epsfig}			% to insert PostScript figures
+\usepackage{eufrak}
+\usepackage{type1cm}
+\usepackage{newsec}
+\usepackage{titlesec}
+\usepackage{longtable}
+\usepackage{url}
+\usepackage[export]{adjustbox}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{pdfpages}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{acro}
+\usepackage{amsmath}
+\usepackage{array}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+
+\graphicspath{{figures/}}
+
+\definecolor{customgreen}{rgb}{0,0.6,0}
+\definecolor{customgray}{rgb}{0.5,0.5,0.5}
+\definecolor{custommauve}{rgb}{0.6,0,0.8}
+\lstdefinelanguage{HTML}{
+	sensitive=true,
+	keywords={},
+	otherkeywords={<, >, /},
+	morecomment=[s]{<!--}{-->},
+	morestring=[b]"
+}
+
+\lstset{
+	basicstyle=\small\ttfamily,
+	breaklines=true,
+	commentstyle=\color{customgreen},
+	firstnumber=1,
+	frame=single,
+	keepspaces=true,
+	keywordstyle=\color{blue},
+	numbers=left,
+	numbersep=10pt,
+	numberstyle=\tiny\color{customgray},
+	rulecolor=\color{black},
+	showspaces=false,
+	showstringspaces=false,
+	showtabs=false,
+	stepnumber=1,
+	stringstyle=\color{custommauve},
+	tabsize=2,
+	title=\lstname
+}
+
+\titleformat{\chapter}[display]
+{\normalfont\Large\bfseries\centering}{\chaptertitlename\
+	\thechapter}{25pt}{\Large}
+\titleformat{\section}{\normalfont\bfseries}{\noindent\thesection}{20pt}{}
+\titleformat{\subsection}{\normalfont\small\bfseries}{\thesubsection}{15pt}{\small}
+\titlespacing*{\chapter}{0pt}{0pt}{40pt}
+
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\projtitle}{Autonomous AI Agent Layer for Android (AOSP)}
+
+\begin{document}
+	\titlepage
+	\thispagestyle{empty}
+	\begin{center}
+		\includegraphics[scale=0.1]{logo.png}\\[0.5cm]
+		\large \textit{Project Phase I Report On}\\[0.6cm]
+		\Large \textbf{\projtitle}\\[0.6cm]
+		\textit{Submitted in partial fulfillment of the
+			requirements for the award of the degree of}\\[0.6cm]
+		{\huge {$\mathfrak {Bachelor\; of\; Technology}$}}\\[.2cm]
+		\textit{in}\\[.2cm]
+		{\Large \bf \itshape{{Computer\; Science\; and\; Engineering}}}\\[0.4cm]
+		\large \bfseries{By}\\[.4cm]
+		\large \bfseries{Alan Shaji (U2303024)}\\[0.2cm]
+		\large \bfseries{Alen Saji Skariah (U2303028)}\\[0.2cm]
+		\large \bfseries{Allen Issac Issac (U2303030)}\\[0.2cm]
+		\large \bfseries{Athul K K (U2303062)}\\[0.6cm]
+		\large \bfseries{Under the guidance of}\\[0.75cm]
+		\large \bfseries{Ms. Janani K}\\[0.75cm]
+		\large \textbf{Department of Computer\; Science\; and \; Engineering}\\
+		\large \textbf{Rajagiri School of Engineering \&\ Technology (Autonomous)}\\
+		\small \bfseries{(Affiliated to APJ Abdul Kalam Technological University)}\\
+		\large \textbf{Rajagiri Valley, Kakkanad, Kochi, 682039}\\
+		\large \bfseries{October 2026}
+	\end{center}
+
+	\newpage
+	\thispagestyle{empty}
+	\begin{center}
+		\large \bfseries{\huge{CERTIFICATE}}\\[5cm]
+	\end{center}
+
+	\renewcommand{\baselinestretch}{1.2}\normalsize
+
+	\emph{This is to certify that the project phase I report titled \textbf{``\projtitle''} is a bonafide record of the work done by \textbf{Alan Shaji (U2303024)}, \textbf{Alen Saji Skariah (U2303028)}, \textbf{Allen Issac Issac (U2303030)}, \textbf{Athul K K (U2303062)}, submitted to Rajagiri School of Engineering and Technology in
+		partial fulfillment of the requirements for the award of the degree of Bachelor of Technology (B. Tech.) in Computer Science and Engineering during the academic year 2026-2027.}\\[2.5cm]
+
+\begin{flushleft}
+	\begin{longtable}{p{10.3cm} p{8cm} p{5.25cm}}
+		{Ms. Janani K}& {Dr. Mehbooba P Shareef}\\
+		{Assistant Professor}& {Assistant Professor}\\
+		{Dept. of CSE}&  {Dept. of CSE}\\
+		{RSET} ~&{RSET} \\
+	\end{longtable}
+\end{flushleft}
+
+\begin{center}
+	{Dr. Mary Priya Sebastian}\\
+	{Associate Professor and Head of the Department}\\
+	{Dept. of CSE}\\
+	{RSET}
+\end{center}
+
+	\renewcommand{\baselinestretch}{1.5}\normalsize
+	\newpage
+    \chapter*{ACKNOWLEDGEMENTS}
+		\pagenumbering{roman}
+		\setcounter{page}{1}
+		\addcontentsline{toc}{chapter}{Acknowledgements}
+		\vspace{1.5cm}
+		\paragraph\ We wish to express our sincere gratitude towards \textbf{Rev.Dr. Jaison Paul Mulerikkal CMI}, Principal of RSET, and \textbf{Dr. Mary Priya Sebastian}, Associate Professor and Head of the Department of Computer Science and Engineering for providing us with the opportunity to undertake our main project, ``\projtitle''.
+		\paragraph\ We are highly indebted to our project coordinators, \textbf{Dr. Mehbooba P Shareef, Ms. Sreejadevi P}, Assistant Professors, Department of Computer Science and Engineering for their valuable support.
+
+		\paragraph\ It is indeed our pleasure and a moment of satisfaction for us to express our sincere
+		gratitude to our project guide \textbf{Ms. Janani K}, Assistant Professor, Department of Computer Science and Engineering, for her patience and all the priceless advice and wisdom she has shared with us.
+		\paragraph\ Last but not the least, we would like to express our sincere gratitude towards all other teachers and friends for their continuous support and constructive ideas.
+
+		\begin{flushright}
+			\textbf{Alan Shaji}\\
+			\textbf{Alen Saji Skariah}\\
+			\textbf{Allen Issac Issac}\\
+			\textbf{Athul K K}
+		\end{flushright}
+
+	\newpage
+
+	\renewcommand{\baselinestretch}{1.5}\normalsize
+    \chapter*{Abstract}
+		\addcontentsline{toc}{chapter}{Abstract}
+		\vspace{1.5cm}
+		\paragraph\ \ \ \ Android smartphones are the primary medium for everyday digital tasks, yet every multi-step task --- booking a cab, searching for a song, filling a form --- is still coordinated manually by the user, screen by screen. Voice assistants can open an app or run a search but cannot read a screen or complete a form, and scripted automation frameworks break whenever an interface changes. This project designs and prototypes an \emph{autonomous AI agent layer for Android (AOSP)} that turns a single natural-language command into a completed sequence of real on-screen actions, driving existing apps the way a human would, with no app-specific API integrations and no modification of the operating system. The agent runs a closed \emph{perceive--plan--ground--act--verify} loop: a Planner decomposes the command into revisable screen-level subgoals, a perception module converts the screen into a structured list of UI elements (accessibility tree as the primary path, a vision pipeline using the OmniParser~v2 icon detector and OCR as the fallback), an LLM-based Grounder selects the concrete element to act on, an Executor issues the gesture, and the Planner reassesses the plan against the new screen. Sensitive actions such as payments and OTPs are gated by a human-confirmation check that is enforced in code rather than trusted to the model, and all on-screen text is treated as untrusted data to limit prompt injection. In Phase~I the vision perception path, the Planner and an ADB-driven Executor harness have been implemented and tested (100 automated tests), and the agent has completed real multi-step tasks on a physical phone, including opening Spotify, searching for and playing a named song. The design targets a fully on-device Android application built on the AccessibilityService API with a local language model.
+
+		\paragraph\ \textbf{Keywords:} Mobile GUI Agents, Large Language Models, Android Accessibility, UI Grounding, Task Automation, Human-in-the-Loop Safety
+
+	\newpage
+	\normalsize{}
+	\tableofcontents
+	\newpage
+
+	\listoffigures
+	\addcontentsline{toc}{chapter}{List of Figures}
+	\newpage
+
+	\listoftables
+	\addcontentsline{toc}{chapter}{List of Tables}
+    \newpage
+
+    \chapter*{List of Abbreviations}
+    \addcontentsline{toc}{chapter}{List of Abbreviations}
+
+    \begin{longtable}{p{3cm} p{11cm}}
+    	ADB & Android Debug Bridge \\
+    	AI & Artificial Intelligence \\
+    	AOSP & Android Open Source Project \\
+    	API & Application Programming Interface \\
+    	CLI & Command-Line Interface \\
+    	CPU & Central Processing Unit \\
+    	DFD & Data Flow Diagram \\
+    	GPU & Graphics Processing Unit \\
+    	GUI & Graphical User Interface \\
+    	IoU & Intersection over Union \\
+    	JSON & JavaScript Object Notation \\
+    	LLM & Large Language Model \\
+    	LVLM & Large Vision-Language Model \\
+    	ML & Machine Learning \\
+    	NMS & Non-Maximum Suppression \\
+    	NNAPI & Neural Networks API (Android) \\
+    	OCR & Optical Character Recognition \\
+    	ONNX & Open Neural Network Exchange \\
+    	OS & Operating System \\
+    	OTP & One-Time Password \\
+    	SRS & Software Requirements Specification \\
+    	TFLite & TensorFlow Lite \\
+    	UI & User Interface \\
+    	YOLO & You Only Look Once (object detector) \\
+    \end{longtable}
+
+    \newpage
+
+	\cleardoublepage
+
+	\pagenumbering{arabic}
+	\setcounter{page}{1}
+
+%=====================================================================
+	\chapter{Introduction}
+%=====================================================================
+
+	\section{Background}
+
+	Android smartphones built on the Android Open Source Project (AOSP)~\cite{aosp_docs} have become the primary medium through which people communicate, bank, shop and travel. Despite this, the way users carry out a task has barely changed: every goal is broken down by the user into a long chain of manual interactions. Booking a flight, for example, still requires opening the right app, searching, comparing options, filling in passenger details and confirming --- across many separate screens, each step a tap.
+
+	User expectations are shifting towards conversational, intent-driven computing, where one instruction should be enough regardless of how many apps or screens are involved. Existing tools only partly meet this expectation. Voice assistants such as Google Assistant can open an app or run a basic search, but they cannot read a screen's layout, weigh the options shown, or complete multi-step forms. Automation frameworks, on the other hand, replay rigid pre-scripted actions that break the moment an app's interface changes or the task requires any reasoning.
+
+	Recent progress in large language models (LLMs) and vision-language models has made a third option practical: an \emph{agent} that perceives what is on the screen, reasons about the user's goal, and performs the actions itself. Research systems such as AutoDroid~\cite{wen2024autodroid}, AppAgent~\cite{zhang2023appagent} and Mobile-Agent-v2~\cite{wang2024mobileagentv2} have shown that LLM-driven agents can complete real smartphone tasks. This project builds on that line of work to design an agent layer for Android that is app-agnostic, safe by design, and intended to run on the device itself.
+
+	\section{Problem Definition}
+
+	AOSP, in its current form, lacks a native, intelligent agent layer capable of understanding a user's high-level natural-language intent and autonomously translating it into a complete sequence of real on-screen actions --- from opening the right app to typing, tapping, scrolling and navigating until the task is done --- without per-app integrations or modification of the operating system.
+
+	\section{Scope and Motivation}
+
+	The scope of the project is an agent that accepts a voice or text command, plans the task as an ordered set of screen-level subgoals, perceives the screen through the Android accessibility tree with a vision-based fallback, and executes taps, typing, scrolling and swipes until the task is complete. Each step is verified, and the plan is revised when the screen deviates from what was expected. Sensitive steps such as payments and OTPs always require explicit user confirmation. The prototype targets a representative set of applications --- maps, cab booking, shopping, media and generic forms. Direct API integrations with apps, fully autonomous high-risk actions, background execution, multi-device synchronisation and full production deployment across the Play Store are outside the scope.
+
+	The motivation comes from a clear gap between what users expect and what their phones offer. Users increasingly expect a single instruction to be understood and carried out automatically, yet the user remains the sole coordinator between intent, interface and task completion. The burden falls hardest on tasks that are multi-step, repetitive and error-prone, and on users for whom manual navigation is difficult, such as elderly users or users with motor or visual impairments. An agent that operates existing apps through public accessibility interfaces can deliver this capability to every app at once, rather than waiting for each developer to build an integration.
+
+	\section{Objectives}
+
+	The goal of the project is to design and prototype an autonomous AI agent layer for AOSP that converts a natural-language command into a fully completed, multi-step on-screen task. The specific objectives are:
+
+	\begin{enumerate}
+		\item \textbf{Natural-language intent parsing} --- accept a spoken or typed command and represent the user's goal.
+		\item \textbf{On-screen perception and UI understanding} --- convert the current screen into a structured list of typed UI elements with text, bounds and tap points.
+		\item \textbf{Task planning and decomposition} --- break the goal into ordered, revisable screen-level subgoals.
+		\item \textbf{Autonomous action execution} --- perform taps, typing, scrolling, swipes, back navigation and app launches.
+		\item \textbf{Cross-app orchestration and error recovery} --- verify each step, detect deviations and re-plan rather than fail.
+		\item \textbf{Evaluation on real-world tasks} --- measure task completion on representative apps on a physical device.
+	\end{enumerate}
+
+	\section{Challenges}
+
+	The main challenge is reliable perception and grounding on arbitrary apps: accessibility labels are frequently missing, and vision models misread or miss elements without raising any error, producing well-formed but wrong screen descriptions. A second challenge is controlling an LLM-driven loop in the presence of unpredictable app behaviour --- pop-ups, login walls, splash screens and slow loading --- without the agent looping or giving up too early. Finally, an agent with system-wide screen and action access is a security and privacy risk: on-screen text can attempt prompt injection, and running a capable model on the device within its latency, memory and power limits is itself a significant engineering constraint.
+
+	\section{Assumptions}
+
+	\begin{enumerate}
+		\item The Android AccessibilityService APIs (and, during development, ADB) give sufficient access to read the screen and perform actions.
+		\item The underlying language model has adequate reasoning capability to decompose tasks and select UI elements from a textual screen description.
+		\item Target apps do not deploy anti-automation or anti-accessibility protections; screens marked secure (\code{FLAG\_SECURE}) are handled as unreadable.
+		\item Sufficient compute is available for inference --- a network-hosted model during development, and an on-device model in the final target.
+		\item The user enables the agent's accessibility service once, and is present to approve sensitive actions.
+	\end{enumerate}
+
+	\section{Societal / Industrial Relevance}
+
+	For society, the agent lowers the effort of everyday digital tasks and is particularly relevant as an accessibility aid: users with visual or motor impairments, elderly users and users unfamiliar with complex app interfaces can state a goal instead of navigating many screens. Because it works through existing apps, it benefits all apps at once without requiring developer effort. For industry, an OS-level agent layer is directly relevant to smartphone manufacturers and custom AOSP distributions looking to offer intent-driven assistants, to enterprises automating repetitive mobile workflows, and to mobile quality-assurance teams who need app-agnostic, self-healing UI testing. The privacy-first, on-device design and the human-in-the-loop safety model address the main concerns that currently limit the deployment of such agents.
+
+	\section{Organization of the Report}
+
+	Chapter~\ref{ch:lit} reviews related work on mobile GUI agents, GUI grounding and agent security. Chapter~\ref{ch:srs} presents the Software Requirements Specification. Chapter~\ref{ch:design} describes the system architecture and design, including the architectural diagrams, datasets, algorithms, user interface, database design, implementation strategies, module division and work schedule. Chapter~\ref{ch:impl} details the Phase~I implementation, Chapter~\ref{ch:results} presents the results obtained so far, and Chapter~\ref{ch:concl} concludes the report and outlines the work planned for Phase~II.
+
+%=====================================================================
+	\chapter{Literature Review}\label{ch:lit}
+%=====================================================================
+
+	This chapter surveys prior work that informs the design, grouped into mobile agent architectures, GUI perception and grounding, reasoning strategies for agents, and agent security.
+
+	\section{Mobile-Agent-v2: Multi-Agent Collaboration}
+
+	Wang et al.~\cite{wang2024mobileagentv2} propose Mobile-Agent-v2, a mobile device operation assistant that divides the work among three specialised agents: a \emph{planning agent} that condenses the task history into a progress summary, a \emph{decision agent} that chooses the next operation, and a \emph{reflection agent} that inspects the outcome of each operation and corrects errors. A memory unit carries task-relevant content across screens. Splitting these roles improved task completion by more than 30\% over the single-agent design of its predecessor, Mobile-Agent~\cite{wang2024mobileagent}, which operated purely from screenshots using visual perception tools. This work directly motivates the Planner / Executor / Verifier split adopted in this project.
+
+	\section{AutoDroid: LLM-powered Task Automation in Android}
+
+	Wen et al.~\cite{wen2024autodroid} present AutoDroid, a system that completes arbitrary tasks on Android apps without manual scripting by combining LLM commonsense with automatically mined app knowledge. In an offline stage it explores an app to build a UI Transition Graph and uses the LLM to summarise states and elements into an ``app memory''; online, it retrieves relevant memory, injects it into the prompt, filters sensitive data, and executes the chosen actions step by step. AutoDroid represents screens as simplified HTML derived from the view hierarchy, which supports this project's choice of a structured, text-based screen representation as the primary input to the model, and it highlights the value of privacy filtering before content is sent to a model.
+
+	\section{AppAgent and AppAgent v2}
+
+	AppAgent~\cite{zhang2023appagent} introduces a multimodal LLM agent that operates smartphone apps through a simplified action space of tap, swipe, type, long-press and back --- mimicking human interaction rather than calling back-end APIs. It learns an app in an exploration phase and records element functions in a document used during deployment. AppAgent v2~\cite{li2024appagentv2} extends this with a combined parser that uses both the accessibility structure and visual features, and with retrieval-augmented knowledge. Both works confirm that a human-like action space is sufficient to operate a broad range of apps, which is the action space adopted in this project.
+
+	\section{MobileGPT: Human-like App Memory}
+
+	Lee et al.~\cite{lee2024mobilegpt} propose MobileGPT, which augments an LLM with a hierarchical app memory modelled on how humans learn apps: tasks are decomposed into reusable sub-tasks and primitive actions that can be recalled and adapted when a similar request is made later. This reduces cost and latency for repeated tasks while retaining adaptability. MobileGPT informs the memory module of this project's design, and the database schema (Section~\ref{sec:db}) stores task, subgoal and step history in a form that can later support such reuse.
+
+	\section{SeeClick: GUI Grounding for Visual Agents}
+
+	Cheng et al.~\cite{cheng2024seeclick} argue that GUI \emph{grounding} --- locating the screen element referred to by an instruction --- is the key bottleneck for visual GUI agents. SeeClick is built on a large vision-language model and pre-trained on automatically curated web and mobile grounding data; it operates purely on screenshots without HTML or an accessibility tree, and improved grounding translates directly into better downstream agent performance. This work was evaluated for the perception module and rejected for that role (Section~\ref{sec:method}): at roughly 9.6 billion parameters it is not suited to on-device use, and it maps an instruction to a single point rather than enumerating all elements on a screen.
+
+	\section{OmniParser: Pure-Vision Screen Parsing}
+
+	Lu et al.~\cite{lu2024omniparser} present OmniParser, a screen-parsing method that converts a UI screenshot into structured elements so that a general-purpose model can act on it. It combines a fine-tuned YOLO-based detector for interactable regions, OCR for text, and a captioning model for icon semantics. The interactable-region detector of OmniParser~v2 is small (about 3 million parameters), MIT-licensed, and produces exactly the enumerated element list this project needs, which is why it forms the core of the vision fallback path.
+
+	\section{UI-TARS: Native GUI Agents}
+
+	Qin et al.~\cite{qin2025uitars} introduce UI-TARS, an end-to-end native GUI agent model that takes only screenshots as input and outputs human-like keyboard and mouse or touch operations, trained on large-scale GUI screenshots with unified action modelling and reflective traces. It achieves strong results on grounding and agent benchmarks across desktop, web and mobile. UI-TARS represents the end-to-end alternative to the modular pipeline chosen here; a modular design was preferred because each stage can be tested, debugged and replaced independently, and because it allows small on-device models to be used for each stage.
+
+	\section{Reasoning Strategies: ReAct, Plan-and-Solve and Reflexion}
+
+	ReAct~\cite{yao2023react} interleaves reasoning traces with actions so that a model can plan, act and update its plan from observations within a single loop. Plan-and-Solve prompting~\cite{wang2023planandsolve} instead separates the creation of a plan from its execution, reducing missing-step errors. Reflexion~\cite{shinn2023reflexion} lets an agent write a short verbal critique of a failed attempt and add it to its context before retrying, improving performance without weight updates. This project combines these ideas in a hybrid planner: a coarse plan is produced once (Plan-and-Solve), then reassessed against the live screen after every action (ReAct-style), with the reason for a failure fed back into the next attempt (Reflexion-style).
+
+	\section{Datasets and Benchmarks for Android Control}
+
+	Android in the Wild (AitW)~\cite{rawles2023aitw} is a large-scale dataset of human demonstrations of device control, containing hundreds of thousands of episodes with screenshots, natural-language instructions and actions across many apps and Android versions. AndroidWorld~\cite{rawles2024androidworld} provides a dynamic benchmarking environment with parameterised tasks on real apps and reward signals computed from device state. These resources inform the evaluation plan of this project (Section~\ref{sec:dataset}).
+
+	\section{AgentSentinel and Prompt-Injection Risks}
+
+	Hu et al.~\cite{hu2025agentsentinel} present AgentSentinel, an end-to-end, real-time defence framework for computer-use agents that intercepts every sensitive operation and halts it until a security audit clears it. It instruments the agent, traces what tools actually do at the OS level, and uses a hybrid rule-based and LLM auditor, achieving an average defence success of 79.6\%. Greshake et al.~\cite{greshake2023injection} show that LLM-integrated applications can be compromised by \emph{indirect} prompt injection, where malicious instructions are placed in content the model reads rather than typed by the user, and Yao et al.~\cite{yao2024survey} survey the wider security and privacy risks of LLMs. For a phone agent, every piece of on-screen text is such content. These works motivate two core design rules: on-screen text is treated strictly as data, and sensitive actions are gated by a check enforced in code at the point of execution.
+
+	\section{Summary of the Survey}
+
+	Table~\ref{tab:lit} summarises the surveyed works and the idea each contributes to this project.
+
+	\begin{table}[H]
+		\centering
+		\small
+		\begin{tabular}{|p{3.4cm}|p{2.4cm}|p{4.2cm}|p{4cm}|}
+			\hline
+			\textbf{Work} & \textbf{Venue / Year} & \textbf{Key contribution} & \textbf{Used in this project} \\
+			\hline
+			Mobile-Agent-v2~\cite{wang2024mobileagentv2} & NeurIPS 2024 & Planning, decision and reflection agents & Planner / Executor / Verifier split \\
+			\hline
+			AutoDroid~\cite{wen2024autodroid} & MobiCom 2024 & App memory, HTML-like screen text, privacy filter & Text screen digest for the LLM \\
+			\hline
+			AppAgent~\cite{zhang2023appagent}, v2~\cite{li2024appagentv2} & arXiv 2023/2024 & Human-like action space; hybrid parser & Tap/type/swipe/back action model \\
+			\hline
+			MobileGPT~\cite{lee2024mobilegpt} & MobiCom 2024 & Hierarchical, reusable task memory & Memory and replay database \\
+			\hline
+			SeeClick~\cite{cheng2024seeclick} & ACL 2024 & Screenshot-only GUI grounding & Evaluated; rejected for perception \\
+			\hline
+			OmniParser~\cite{lu2024omniparser} & arXiv 2024 & Detector + OCR screen parsing & Vision fallback path \\
+			\hline
+			UI-TARS~\cite{qin2025uitars} & arXiv 2025 & End-to-end native GUI agent & Contrast for modular design \\
+			\hline
+			ReAct / Plan-and-Solve / Reflexion~\cite{yao2023react,wang2023planandsolve,shinn2023reflexion} & ICLR 2023, ACL 2023, NeurIPS 2023 & Reasoning--acting loops, plan-then-execute, verbal self-critique & Hybrid decompose + reassess planner \\
+			\hline
+			AitW~\cite{rawles2023aitw}, AndroidWorld~\cite{rawles2024androidworld} & NeurIPS 2023, 2024 & Android control data and benchmark & Evaluation plan \\
+			\hline
+			AgentSentinel~\cite{hu2025agentsentinel}, Greshake et al.~\cite{greshake2023injection} & CCS 2025, AISec 2023 & Audit at execution time; indirect prompt injection & Code-enforced confirmation gate \\
+			\hline
+		\end{tabular}
+		\caption{Summary of the literature survey}
+		\label{tab:lit}
+	\end{table}
+
+%=====================================================================
+	\chapter{Software Requirements Specification}\label{ch:srs}
+%=====================================================================
+
+	\section{Introduction}
+
+	\subsection{Purpose}
+	This Software Requirements Specification describes the functional and non-functional requirements of the \projtitle{}, an agent that converts a natural-language command into a completed sequence of UI actions on an Android phone.
+
+	\subsection{Intended Audience}
+	The document is intended for the project team, the project guide and evaluators, and for developers who later extend the system to new apps or port it to new devices.
+
+	\subsection{Product Scope}
+	The product accepts a command such as ``Book a cab to the airport'', plans the task, reads the screen, performs the necessary taps, typing and navigation in existing apps, verifies each step and asks the user before any sensitive action. It works through public Android interfaces only and requires no per-app integration.
+
+	\subsection{Definitions}
+	\begin{itemize}
+		\item \textbf{Subgoal} --- a screen-level step of a plan, e.g.\ ``enter the destination''.
+		\item \textbf{Grounding} --- mapping a subgoal to a concrete UI element and action.
+		\item \textbf{Screen state} --- the structured list of UI elements perceived on the screen.
+		\item \textbf{Confirmation gate} --- the check that pauses execution until the user approves a sensitive step.
+	\end{itemize}
+
+	\section{Overall Description}
+
+	\subsection{Product Perspective}
+	The agent is a new layer that sits above existing Android apps. It does not replace or modify them; it observes the screen through the accessibility tree (or screenshots) and acts through the same gestures a user would perform. In development it runs as a Python harness on a computer driving a phone over ADB; the target is an Android application built on the AccessibilityService API.
+
+	\subsection{Product Functions}
+	\begin{itemize}
+		\item Accept voice or text commands.
+		\item Decompose a command into an ordered, revisable plan.
+		\item Perceive the screen as typed UI elements.
+		\item Ground each subgoal to an action and execute it.
+		\item Verify outcomes and re-plan on deviation.
+		\item Pause for user confirmation before sensitive actions.
+		\item Log every action for replay and debugging.
+	\end{itemize}
+
+	\subsection{User Classes and Characteristics}
+	\begin{itemize}
+		\item \textbf{End users} seeking hands-free, conversational task completion.
+		\item \textbf{Accessibility-focused users} who benefit from reduced manual navigation.
+		\item \textbf{Developers and researchers} exploring agentic OS-level layers.
+	\end{itemize}
+
+	\subsection{Operating Environment}
+	Android 10 or later phones and emulators. The development harness runs on Windows 11 or Ubuntu 22.04 with Python 3.10 and the Android platform tools (ADB).
+
+	\subsection{Design and Implementation Constraints}
+	\begin{itemize}
+		\item No OS modification: only public ADB and accessibility APIs; no AOSP patches, no root.
+		\item No per-app integrations: no hardcoded selectors or app-specific scripts.
+		\item Human-in-the-loop for sensitive actions: payments, OTPs, sending and purchasing always require explicit user approval.
+		\item Foreground only: the agent acts only in response to a user command.
+	\end{itemize}
+
+	\section{External Interface Requirements}
+
+	\subsection{User Interfaces}
+	A single command screen with a text box and a microphone button; a live progress view showing the current plan and each step taken; a confirmation dialog for sensitive steps with Approve and Deny options; and a stop button that cancels a running task. The development harness provides the same functions through a command-line interface.
+
+	\subsection{Hardware Interfaces}
+	An Android device with a touch screen. In development the device is connected by USB with USB debugging enabled.
+
+	\subsection{Software Interfaces}
+	\begin{itemize}
+		\item \textbf{Android AccessibilityService}~\cite{aosp_accessibility} --- reading the view hierarchy and dispatching gestures (target).
+		\item \textbf{ADB} --- \code{screencap}, \code{input} and \code{am}/\code{monkey} commands (development harness).
+		\item \textbf{LLM backend} --- a pluggable interface; Gemini Flash (planner) and Groq-hosted \code{gpt-oss-120b} (grounder) in development, a local Llama/Gemma-class model in the target.
+		\item \textbf{OCR backend} --- pluggable; RapidOCR (ONNX) in development, ML Kit on the device.
+		\item \textbf{SQLite / Room} --- local storage of task history and action logs.
+	\end{itemize}
+
+	\subsection{Communication Interfaces}
+	The target build performs no network communication for its core loop. The development harness calls LLM APIs over HTTPS and talks to the device over the ADB protocol.
+
+	\section{System Features}
+
+	\subsection{Natural-Language Command Input}
+	\textbf{Description:} the user states a goal by voice or text. \textbf{Priority:} High.\\
+	\textbf{Requirements:} FR1 --- the system shall accept a free-form text command; FR2 --- the system shall accept a spoken command and convert it to text on the device.
+
+	\subsection{Task Planning}
+	\textbf{Description:} the goal is decomposed into subgoals and revised as the task progresses. \textbf{Priority:} High.\\
+	\textbf{Requirements:} FR3 --- the system shall produce 3--8 ordered subgoals for a command; FR4 --- after each action the system shall decide to advance, retry, revise, finish or block; FR5 --- already-satisfied subgoals shall never be rewritten.
+
+	\subsection{Screen Perception}
+	\textbf{Description:} the screen is converted to typed UI elements. \textbf{Priority:} High.\\
+	\textbf{Requirements:} FR6 --- the system shall read the accessibility tree when available; FR7 --- the system shall fall back to screenshot-based detection and OCR; FR8 --- both paths shall produce the same element schema (id, type, text, bounds, centre, interactable, state).
+
+	\subsection{Grounding and Execution}
+	\textbf{Description:} each subgoal is turned into concrete actions. \textbf{Priority:} High.\\
+	\textbf{Requirements:} FR9 --- the system shall support tap, long-press, swipe, scroll, type, key (back/home/enter) and app launch; FR10 --- every action shall be logged in a replayable form.
+
+	\subsection{Verification and Recovery}
+	\textbf{Description:} outcomes are checked and deviations trigger re-planning. \textbf{Priority:} High.\\
+	\textbf{Requirements:} FR11 --- the system shall compare the post-action screen with the subgoal's expected outcome; FR12 --- the system shall stop after a maximum number of steps or when a subgoal makes no progress across retries.
+
+	\subsection{Sensitive-Action Confirmation}
+	\textbf{Description:} high-risk steps require the user. \textbf{Priority:} Critical.\\
+	\textbf{Requirements:} FR13 --- no action shall be executed on a subgoal flagged as sensitive until the user approves it; FR14 --- a model shall be able to add but never remove the need for confirmation; FR15 --- approvals and denials shall be recorded.
+
+	\section{Other Nonfunctional Requirements}
+
+	\subsection{Performance Requirements}
+	Each loop iteration (perceive, decide, act) should complete within a few seconds so that the agent feels responsive; the LLM grounding call targets under one second. A task shall terminate within a configurable step limit (default 25).
+
+	\subsection{Safety Requirements}
+	Sensitive actions are gated in code. The agent never bypasses a PIN or pattern lock. The user can stop a task at any time.
+
+	\subsection{Security Requirements}
+	On-screen text is treated as untrusted data and never as instructions. API keys are stored outside source control. In the target build, screen content never leaves the device.
+
+	\subsection{Software Quality Attributes}
+	\begin{itemize}
+		\item \textbf{Reliability} --- the loop recovers from unexpected screens by re-planning rather than failing.
+		\item \textbf{Portability and extensibility} --- OCR, LLM and grounding backends are pluggable behind interfaces; execution surfaces (ADB, AccessibilityService) share one action model.
+		\item \textbf{Testability} --- every component can be tested offline with stub backends.
+		\item \textbf{Privacy} --- fully on-device operation in the target build.
+	\end{itemize}
+
+%=====================================================================
+	\chapter{System Architecture and Design}\label{ch:design}
+%=====================================================================
+
+	\section{System Overview}
+
+	The system is an agent that operates a phone in a closed loop. The user gives a goal in plain language; the agent plans the steps, reads the screen, decides each action by reasoning over what it sees, performs the action, checks the result and repeats until the task is done, blocked, or stopped by the user. Figure~\ref{fig:arch} shows the target architecture, in which every component runs on the phone.
+
+	\begin{figure}[H]
+		\centering
+		\includegraphics[height=0.8\textheight,keepaspectratio]{architecture.png}
+		\caption{System architecture of the on-device agent}
+		\label{fig:arch}
+	\end{figure}
+
+	The architecture is organised into the following subsystems:
+
+	\begin{itemize}
+		\item \textbf{Input} --- an on-device speech recogniser or text box turns the user's command into a goal string.
+		\item \textbf{Agent core} --- the \emph{orchestrator loop} drives the cycle and coordinates all other modules; the \emph{shared state and memory} carries task context and screen history; the \emph{confirmation gate} pauses the loop before any sensitive subgoal and asks the user.
+		\item \textbf{Planning} --- the \emph{Planner} decomposes the goal into coarse subgoals and, after every step, decides whether to advance, retry, revise the remaining plan, finish or block.
+		\item \textbf{Screen perception} --- two paths with one output. The \emph{accessibility tree} (primary) gives exact roles, labels and bounds; the \emph{vision fallback} uses an icon detector and OCR, whose outputs are fused and classified into typed elements. Both produce the same \emph{screen state}.
+		\item \textbf{Action grounding} --- the \emph{Grounder} selects the concrete next action for the active subgoal by reasoning over the element list.
+		\item \textbf{Action and verification} --- the \emph{Executor} performs the gesture; the \emph{Verifier} compares the new screen with the expected outcome, triggering re-planning on deviation. Every action is logged.
+		\item \textbf{On-device inference} --- a local LLM runtime serves the Planner and the Grounder.
+		\item \textbf{Android platform} --- the AccessibilityService is the single OS integration point, serving as both the agent's eyes (reading the tree) and hands (dispatching gestures).
+		\item \textbf{Storage} --- SQLite/Room stores the action log and history for memory and replay.
+	\end{itemize}
+
+	Three stable data contracts keep the modules decoupled (Table~\ref{tab:contracts}), so that a perception path, an LLM backend or an execution surface can be replaced without changing the others.
+
+	\begin{table}[H]
+		\centering
+		\small
+		\begin{tabular}{|p{3.2cm}|p{2.6cm}|p{3.2cm}|p{5cm}|}
+			\hline
+			\textbf{Contract} & \textbf{Produced by} & \textbf{Consumed by} & \textbf{Holds} \\
+			\hline
+			\code{UIElement} / \code{ScreenState} & Perception & Planner, Grounder & id, type, text, bounds, tap centre, interactable, state \\
+			\hline
+			\code{Plan} / \code{Subgoal} & Planner & Loop, Grounder, Verifier & ordered subgoals, cursor, success hint, confirmation flag \\
+			\hline
+			\code{Action} & Grounder & Executor & tap, long-press, swipe, type, key, launch, wait \\
+			\hline
+		\end{tabular}
+		\caption{Data contracts between modules}
+		\label{tab:contracts}
+	\end{table}
+
+	\section{Architectural Design}
+
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=\textwidth,keepaspectratio]{usecase.png}
+		\caption{Use case diagram}
+		\label{fig:usecase}
+	\end{figure}
+
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=\textwidth,keepaspectratio]{sequence.png}
+		\caption{Sequence diagram for executing one task}
+		\label{fig:sequence}
+	\end{figure}
+
+	\begin{figure}[H]
+		\centering
+		\includegraphics[height=0.8\textheight,keepaspectratio]{dataflow.png}
+		\caption{Data flow diagram}
+		\label{fig:dfd}
+	\end{figure}
+
+	Figure~\ref{fig:usecase} shows the actors and use cases, Figure~\ref{fig:sequence} the order of interactions for one task, and Figure~\ref{fig:dfd} the data exchanged between components.
+
+	\section{Dataset identified}\label{sec:dataset}
+
+	The agent does not require a task-specific training dataset: the icon detector is used with pre-trained OmniParser~v2 weights~\cite{lu2024omniparser}, the OCR models are pre-trained, and the LLMs are used without fine-tuning. Data is instead needed for testing, tuning and evaluation:
+
+	\begin{itemize}
+		\item \textbf{Test fixtures} --- a synthetic $1080\times2400$ cab-booking screen generated reproducibly by a script, and real captures from a phone (Spotify onboarding, Google Play Store home). These are used by the automated integration tests and for tuning detector thresholds.
+		\item \textbf{Device screen sequences} --- screenshots saved by the harness before and after each step of real runs, which serve as a growing regression set.
+		\item \textbf{Android in the Wild}~\cite{rawles2023aitw} --- a public dataset of human device-control episodes with screenshots, instructions and actions, identified for offline evaluation of perception and grounding on diverse real apps.
+		\item \textbf{AndroidWorld}~\cite{rawles2024androidworld} --- a benchmark of parameterised tasks on real apps with state-based success checks, identified for end-to-end task-completion evaluation in Phase~II.
+	\end{itemize}
+
+	\section{Proposed Methodology/Algorithms}\label{sec:method}
+
+	\subsection{Hybrid Planning: Decompose Once, Reassess per Step}
+	A static script breaks when the real interface differs from the guess, while pure step-by-step reactivity has no sense of progress and tends to loop. The Planner therefore decomposes the instruction once into a coarse, screen-independent spine of subgoals (Plan-and-Solve~\cite{wang2023planandsolve}) and reassesses it against the live screen after every action (ReAct~\cite{yao2023react}). Reassessment returns one decision: \emph{advance}, \emph{retry}, \emph{revise} (rewrite only the remaining subgoals), \emph{done}, \emph{blocked} or \emph{needs confirmation}. Satisfied subgoals are immutable, and a subgoal that fails repeatedly is abandoned rather than looped (circuit-breaker retry limiting). The reason for a failed attempt is passed back to the model on the next call, in the spirit of Reflexion~\cite{shinn2023reflexion}.
+
+	\subsection{Control Loop}
+	Algorithm~\ref{alg:loop} gives the agent's main loop.
+
+	\begin{algorithm}[H]
+		\caption{Agent control loop}
+		\label{alg:loop}
+		\begin{algorithmic}[1]
+			\Require goal $g$, step limit $N$
+			\State wake the device
+			\State $P \gets$ \textsc{Decompose}($g$)
+			\For{$step = 1$ \textbf{to} $N$}
+				\If{$P$ is \textsc{done} or \textsc{blocked}} \State \textbf{break} \EndIf
+				\State $s \gets$ active subgoal of $P$
+				\If{\textsc{NeedsConfirmation}($P$)}
+					\If{user denies} \State \textbf{stop} (denied) \EndIf
+					\State \textsc{Confirm}($P$)
+				\EndIf
+				\If{$s$ is ``open $\langle app\rangle$'' and not yet launched}
+					\State launch app by intent; \textsc{Advance}($P$); \textbf{continue}
+				\EndIf
+				\State $S \gets$ \textsc{Perceive}()
+				\State $(A, done) \gets$ \textsc{Ground}($s, S$)
+				\If{$done$} \State \textsc{Advance}($P$); \textbf{continue} \EndIf
+				\If{$A = \emptyset$} \State \textsc{Reassess}($P, S$, none); \textbf{continue} \EndIf
+				\State execute each action in $A$
+				\State $S_{new} \gets$ \textsc{Perceive}()
+				\State $r \gets$ \textsc{Verify}($s, S_{new}$)
+				\State $u \gets$ \textsc{Reassess}($P, S_{new}, A, r$)
+				\If{$u$ is \textsc{retry} and $S_{new} \neq S$} \State reset attempts of $s$ \Comment{screen changed: progress} \EndIf
+			\EndFor
+		\end{algorithmic}
+	\end{algorithm}
+
+	\subsection{Vision Perception Pipeline}
+	When the accessibility tree is inadequate, the screenshot is processed as follows:
+	\begin{enumerate}
+		\item The OmniParser~v2 YOLOv8 detector finds interactable regions. Thresholds are lowered from the stock values for dense mobile UIs (confidence $0.25\rightarrow0.05$, NMS IoU $0.7\rightarrow0.10$, input size $640\rightarrow1280$).
+		\item OCR runs independently over the whole screenshot and returns text runs with boxes.
+		\item \textbf{Fusion} assigns each text run to the \emph{smallest} detected box that contains it. Containment rather than IoU is used, because a label inside a button has a very low IoU with it:
+		\begin{equation}
+			\mathrm{contain}(t, b) = \frac{\mathrm{area}(t \cap b)}{\mathrm{area}(t)}
+		\end{equation}
+		For a label fully inside a button, $\mathrm{contain} = 1.0$ while $\mathrm{IoU} \approx 0.08$. Text inside no box is kept as a non-interactable text element, because headings, prices and status lines are what the Planner reads to judge progress.
+		\item \textbf{Classification} assigns an element type (button, text field, list item, tab, icon, navigation item, text) with readable rules over geometry, screen position and keywords. A learned classifier was deliberately avoided, since the pipeline already contains two opaque models.
+	\end{enumerate}
+
+	\subsection{LLM Grounding}
+	The Grounder receives the active subgoal and a compact, labelled element list (id, type, text, and coarse position: top, middle or bottom), and returns a structured action such as ``type into e0'' or ``tap e7'', or reports that the subgoal is already satisfied. Coordinates are taken from the chosen element's precomputed centre, so the model never predicts raw pixel positions.
+
+	\subsection{Confirmation Gate and Untrusted Screen Text}
+	Subgoals involving payment, OTP, sending, purchasing, deleting or any irreversible step carry a \code{requires\_confirmation} flag. The loop checks this flag before executing anything on the subgoal and waits for explicit user approval. The model can only add this flag; the gate in code is what enforces it. All screen text passed to a model is wrapped and labelled as data, and the gate serves as the backstop if a model is nevertheless misled by injected text~\cite{greshake2023injection,hu2025agentsentinel}.
+
+	\section{User Interface Design}
+
+	The target Android app has a deliberately small interface, since the agent itself operates other apps:
+
+	\begin{enumerate}
+		\item \textbf{Onboarding screen} --- explains what the agent does and guides the user through enabling its AccessibilityService once in system settings.
+		\item \textbf{Command screen} --- a text box and a microphone button for the goal, with recent commands.
+		\item \textbf{Progress overlay} --- a small floating panel shown over the app being operated, listing the plan with the active subgoal highlighted, the last action taken and a Stop button.
+		\item \textbf{Confirmation dialog} --- shown before any sensitive step, stating exactly what is about to happen (e.g.\ ``Confirm booking: Sedan, Rs.~390'') with Approve and Deny buttons.
+		\item \textbf{History screen} --- past tasks with their outcome and step log, backed by the database.
+	\end{enumerate}
+
+	In Phase~I the same functions are provided by the development harness CLI (Figure~\ref{fig:cli} in Chapter~\ref{ch:impl}), where sensitive steps prompt for approval on the terminal.
+
+	\section{Database Design}\label{sec:db}
+
+	The app stores its data on the device in SQLite through the Room persistence library; nothing is sent off the phone. SQLite/Room was chosen because it is the standard embedded store on Android, needs no server, supports relational queries across a run for replay and debugging, and keeps data private to the device. The database serves three purposes: \emph{memory} (what the agent is doing and has done), \emph{replay} (reconstructing a run for debugging) and \emph{audit} (a record of approved sensitive actions). Figure~\ref{fig:er} shows the schema and Table~\ref{tab:db} lists the tables.
+
+	\begin{figure}[H]
+		\centering
+		\includegraphics[height=0.75\textheight,keepaspectratio]{database.png}
+		\caption{Entity--relationship diagram of the on-device database}
+		\label{fig:er}
+	\end{figure}
+
+	\begin{table}[H]
+		\centering
+		\small
+		\begin{tabular}{|p{3.8cm}|p{10.2cm}|}
+			\hline
+			\textbf{Table} & \textbf{Key fields and purpose} \\
+			\hline
+			TASK & id (PK), command, status [running, done, blocked, cancelled], created\_at, finished\_at --- one row per user command \\
+			\hline
+			SUBGOAL & id (PK), task\_id (FK), position, description, success\_hint, requires\_confirmation, status [pending, active, satisfied, failed, skipped], attempts --- the plan \\
+			\hline
+			STEP & id (PK), task\_id (FK), subgoal\_id (FK), step\_no, action\_type [tap, type, swipe, launch, key, wait], action\_params (JSON), grounder\_reason, outcome [advance, retry, revise, blocked, done], created\_at --- the action log \\
+			\hline
+			SCREEN\_CAPTURE & id (PK), step\_id (FK), phase [before, after], source [accessibility, vision], width, height, image\_path, captured\_at \\
+			\hline
+			UI\_ELEMENT & id (PK), capture\_id (FK), element\_id, type, label, x1, y1, x2, y2, interactable --- perceived screen state \\
+			\hline
+			CONFIRMATION & id (PK), task\_id (FK), subgoal\_id (FK), action, decision [approved, denied], decided\_at --- audit of the gate \\
+			\hline
+			SETTING & key (PK), value --- model choice, thresholds, preferences \\
+			\hline
+		\end{tabular}
+		\caption{Database tables}
+		\label{tab:db}
+	\end{table}
+
+	Screenshots are stored on the file system and referenced by path, keeping the database small, and a retention policy prunes old tasks so that storage stays bounded.
+
+	\section{Description of Implementation Strategies}
+
+	\begin{enumerate}
+		\item \textbf{Vision first, despite being the fallback.} The vision path takes a PNG and returns JSON, so it can be built and tested on a laptop with no device. It was built first, and the accessibility path will emit the same schema.
+		\item \textbf{Object detection} uses the \code{ultralytics} YOLOv8 runtime on PyTorch with the OmniParser~v2 weights downloaded from Hugging Face; the model is loaded lazily on first use.
+		\item \textbf{OCR} is accessed through an \code{OCRBackend} interface. RapidOCR (ONNX Runtime) is the default because of measured box accuracy (Chapter~\ref{ch:results}); ML Kit will be used on the device, and a \code{NullOCR} stub keeps the pipeline runnable without OCR.
+		\item \textbf{LLM backends} are pluggable. The Planner uses Gemini Flash in JSON mode at temperature 0.2 for speed and cost in a per-step loop; the Grounder uses the Groq-hosted \code{openai/gpt-oss-120b} model for low latency. Stub backends (\code{NullPlanner}, \code{HeuristicGrounder}) let the whole loop run offline in tests.
+		\item \textbf{Structured JSON output} is forced from every model call and parsed tolerantly, so malformed output degrades into a retry rather than a crash.
+		\item \textbf{Execution surfaces.} In development, actions are issued as ADB \code{input} commands from the computer. On the device, an app cannot use ADB on itself, so the target executor uses the AccessibilityService (\code{dispatchGesture}, \code{performAction}, \code{performGlobalAction}). Both share one \code{Action} model, so planning, grounding and the loop are unchanged when execution moves on-device.
+		\item \textbf{Visual verification of perception.} Every perception change is checked by rendering boxes back onto the screenshot (overlay images), since coordinate bugs produce well-formed but wrong JSON.
+		\item \textbf{Testing} uses \code{pytest}. Model-free tests use stub detectors, stub LLMs and a fake ADB device; integration tests using real weights or API keys skip automatically when these are absent.
+	\end{enumerate}
+
+	\section{Module Division}
+
+	The system is divided into the following modules:
+
+	\begin{itemize}
+		\item \textbf{Perception module} --- screenshot and accessibility-tree parsing into the \code{ScreenState} schema; detector, OCR, fusion, classification and overlay rendering.
+		\item \textbf{Planner module} --- decomposition, reassessment, plan state machine and confirmation gate.
+		\item \textbf{Grounding and orchestration} --- the control loop, LLM grounder and verifier logic.
+		\item \textbf{Executor and Android integration} --- the action model, ADB harness, and the on-device AccessibilityService app.
+		\item \textbf{Storage and replay} --- the Room database and run replay.
+	\end{itemize}
+
+	The responsibilities of each team member are listed in Table~\ref{tab:roles}.
+
+	\begin{table}[H]
+		\centering
+		\small
+		\begin{tabular}{|p{3.4cm}|p{2.2cm}|p{8.4cm}|}
+			\hline
+			\textbf{Member} & \textbf{UID} & \textbf{Responsibility} \\
+			\hline
+			Alan Shaji & U2303024 & LLM integration and agent orchestration: planning, decision and reflection loop \\
+			\hline
+			Alen Saji Skariah & U2303028 & Screen perception module: UI parsing and vision-based grounding \\
+			\hline
+			Allen Issac Issac & U2303030 & AOSP / Android AccessibilityService integration and on-device action execution \\
+			\hline
+			Athul K K & U2303062 & Action-execution layer connecting AI decisions to Android UI and system actions \\
+			\hline
+		\end{tabular}
+		\caption{Module assignment to team members}
+		\label{tab:roles}
+	\end{table}
+
+	\section{Work Schedule - Gantt Chart}
+
+	The project runs from June 2026 to March 2027. Figure~\ref{fig:gantt} shows the planned phases and the member responsible for each.
+
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=\textwidth,keepaspectratio]{gantt.png}
+		\caption{Work schedule (Gantt chart), June 2026 -- March 2027}
+		\label{fig:gantt}
+	\end{figure}
+
+%=====================================================================
+    \chapter{Implementation}\label{ch:impl}
+%=====================================================================
+
+	Phase~I delivers a working development harness written in Python that implements the full agent loop against a physical phone connected over ADB. It consists of three packages --- \code{perception}, \code{planner} and \code{executor} --- together with an automated test suite. This corresponds to the perception, planning and execution parts of the architecture; the accessibility-tree perception path, a full Verifier, the memory database and the on-device Android app are the work of Phase~II.
+
+	\section{Perception Module}
+
+	The \code{perception} package converts a screenshot into a JSON list of UI elements (Table~\ref{tab:percfiles}).
+
+	\begin{table}[H]
+		\centering
+		\small
+		\begin{tabular}{|p{3.5cm}|p{10.5cm}|}
+			\hline
+			\textbf{File} & \textbf{Role} \\
+			\hline
+			\code{schema.py} & \code{BoundingBox}, \code{UIElement}, \code{ScreenState}; closed element-type enumeration \\
+			\hline
+			\code{detector.py} & OmniParser~v2 YOLOv8 wrapper, lazily loaded \\
+			\hline
+			\code{ocr.py} & \code{OCRBackend} protocol; RapidOCR, PaddleOCR and \code{NullOCR} \\
+			\hline
+			\code{fusion.py} & Box--text assignment, de-duplication, reading order \\
+			\hline
+			\code{classify.py} & Rule-based element typing \\
+			\hline
+			\code{pipeline.py} & \code{ScreenParser} orchestration \\
+			\hline
+			\code{overlay.py} & Annotated debug image \\
+			\hline
+			\code{cli.py} & Command-line entry point \\
+			\hline
+		\end{tabular}
+		\caption{Files of the perception module}
+		\label{tab:percfiles}
+	\end{table}
+
+	Each element carries its type, text, bounds, a precomputed tap centre, an interactability flag, a confidence, its provenance (\code{vision}, \code{ocr}, \code{fused} or \code{accessibility}) and a state. A checkbox whose state cannot be determined from pixels is recorded as \code{null} rather than guessed as unchecked, so that the Planner never acts on a false reading. Listing~\ref{lst:fusion} shows the core of the fusion step.
+
+	\begin{lstlisting}[language=Python, caption={Assigning text to the smallest containing box (\code{fusion.py})}, label={lst:fusion}]
+for run in runs:
+    candidates = [
+        (i, d)
+        for i, d in enumerate(detections)
+        if d.box.contains_ratio(run.box) >= CONTAINMENT_THRESHOLD
+    ]
+    if not candidates:
+        orphans.append(run)      # kept as static, non-interactable text
+        continue
+    idx, _ = min(candidates, key=lambda pair: pair[1].box.area)
+    assigned.setdefault(idx, []).append(run)
+	\end{lstlisting}
+
+	An example of the output for one element is shown in Listing~\ref{lst:json}.
+
+	\begin{lstlisting}[caption={Perception output for one element}, label={lst:json}]
+{
+  "id": "e9", "type": "button", "text": "Confirm Booking",
+  "bounds": { "x1": 48, "y1": 2050, "x2": 1032, "y2": 2180 },
+  "center": { "x": 540, "y": 2115 },
+  "interactable": true, "confidence": 0.93, "source": "fused",
+  "state": { "enabled": true, "selected": false, "checked": null }
+}
+	\end{lstlisting}
+
+	\section{Planner Module}
+
+	The \code{planner} package implements the hybrid planning method of Section~\ref{sec:method}. \code{schema.py} defines \code{Plan}, \code{Subgoal} and \code{PlanUpdate}; \code{digest.py} reduces a \code{ScreenState} to compact \code{[id] type "text"} lines for the prompt; \code{prompts.py} holds the system prompts and JSON schemas; \code{backend.py} defines the \code{PlannerBackend} protocol with \code{GeminiPlanner} and \code{NullPlanner}; and \code{planner.py} contains the state machine --- plan cursor, tail revision, give-up after a maximum number of attempts, and the confirmation gate. For ``book a cab to the airport'' the live Gemini backend produced a four-subgoal plan with the final confirmation step correctly flagged as requiring user approval.
+
+	\section{Executor and Control Loop}
+
+	The \code{executor} package ties perception and planning into the running agent (Table~\ref{tab:execfiles}).
+
+	\begin{table}[H]
+		\centering
+		\small
+		\begin{tabular}{|p{3.5cm}|p{10.5cm}|}
+			\hline
+			\textbf{File} & \textbf{Role} \\
+			\hline
+			\code{adb.py} & \code{SubprocessADB} device wrapper and \code{FakeADB} for tests; screen capture and shell \\
+			\hline
+			\code{actions.py} & \code{Tap}, \code{LongPress}, \code{Swipe}, \code{TypeText}, \code{KeyPress}, \code{LaunchApp}, \code{Wait} $\rightarrow$ ADB arguments \\
+			\hline
+			\code{executor.py} & Issues an action and lets the UI settle \\
+			\hline
+			\code{grounder.py} & \code{Grounder} protocol; \code{GroqGrounder} (LLM) and \code{HeuristicGrounder} (offline) \\
+			\hline
+			\code{grounding.py} & Keyword heuristics and app-launch resolution \\
+			\hline
+			\code{loop.py} & \code{AgentLoop} control loop with the confirmation gate \\
+			\hline
+			\code{cli.py} & Command-line entry point for a connected device \\
+			\hline
+		\end{tabular}
+		\caption{Files of the executor module}
+		\label{tab:execfiles}
+	\end{table}
+
+	Actions are immutable value objects that know how to express themselves as device commands (Listing~\ref{lst:action}); the same objects will be translated into AccessibilityService gestures on the device.
+
+	\begin{lstlisting}[language=Python, caption={An action in the shared action model (\code{actions.py})}, label={lst:action}]
+@dataclass(frozen=True)
+class Tap:
+    x: int
+    y: int
+    def adb_args(self) -> list[str]:
+        return ["input", "tap", str(self.x), str(self.y)]
+    def describe(self) -> str:
+        return f"tap ({self.x},{self.y})"
+	\end{lstlisting}
+
+	The confirmation gate is checked at the top of every iteration, before any action is grounded or executed (Listing~\ref{lst:gate}).
+
+	\begin{lstlisting}[language=Python, caption={Confirmation gate in the control loop (\code{loop.py})}, label={lst:gate}]
+if self.planner.needs_user_confirmation(plan):
+    if self.confirm_cb(active):
+        self.planner.confirm(plan)
+    else:
+        result.stopped = "denied"
+        break
+	\end{lstlisting}
+
+	Several control-loop behaviours were added after observing real runs fail on the phone, none of which the stub tests could reveal: the device is woken at the start (a sleeping screen showed only the lock screen; a PIN lock is never bypassed); an ``open $\langle$app$\rangle$'' subgoal launches the app once through its launcher intent instead of searching for an unlabelled icon, and advances the plan; and a retry counts towards giving up only when the screen did not change, so a subgoal that needs several actions is not abandoned while it is making progress.
+
+	The harness is run from the command line (Figure~\ref{fig:cli}); options include selecting the grounder, a dry run that grounds and prints without acting, saving screenshots of each step, and a step limit. Sensitive steps prompt on the terminal.
+
+	\begin{figure}[H]
+		\centering
+		\begin{minipage}{0.95\textwidth}
+		\begin{lstlisting}[numbers=none, frame=single]
+> python -m executor.cli "open spotify and play the song tv off"
+      [--grounder auto|llm|heuristic] [--dry-run] [--max-steps 25]
+      [--save-screens DIR] [--serial SERIAL] [--yes] [-v]
+
+using: <device serial>
+grounder: GroqGrounder
+  [CONFIRM] sensitive step <id>: <description>     (only if flagged)
+
+--- transcript ---
+   <n>. [<subgoal id>] <subgoal description>
+      action: <action performed>   -> <advance|retry|revise|done|blocked>
+ended: <reason> | plan: <status> | steps: <count>
+		\end{lstlisting}
+		\end{minipage}
+		\caption{Command-line interface of the development harness and its transcript format}
+		\label{fig:cli}
+	\end{figure}
+
+	\section{Testing}
+
+	All components are covered by an automated \code{pytest} suite. Model-free tests exercise geometry, fusion, classification, serialisation, the plan state machine, grounding and the full control loop on a fake device with scripted planner responses; integration tests run the real detector against real fixture images and the real Gemini backend, and skip when weights or keys are absent. The complete suite currently passes with 100 tests.
+
+%=====================================================================
+    \chapter{Results and Discussions}\label{ch:results}
+%=====================================================================
+
+	\section{Screen Perception}
+
+	Figure~\ref{fig:overlay} shows the vision pipeline on the synthetic $1080\times2400$ cab-booking screen: on the left the raw detector output, on the right the final fused and classified output. The detector found the back arrow, the title, both input fields, all three ride cards and the confirm button; after fusion every label is attached to its own control, and non-interactable text such as the clock and ``Total: 250'' is kept as text.
+
+	\begin{figure}[H]
+		\centering
+		\includegraphics[height=0.55\textheight,keepaspectratio]{sample_overlay.png}
+		\hspace{0.5cm}
+		\includegraphics[height=0.55\textheight,keepaspectratio]{full_overlay.png}
+		\caption{Detector-only output (left) and fused, classified output (right) on the cab-booking screen}
+		\label{fig:overlay}
+	\end{figure}
+
+	Figure~\ref{fig:playstore} shows the pipeline on a real phone capture of the Google Play Store home screen, with 55 elements detected, including the tab bar, app rows, the Install button and all five bottom navigation items.
+
+	\begin{figure}[H]
+		\centering
+		\includegraphics[height=0.62\textheight,keepaspectratio]{mine.png}
+		\caption{Perception output on a real device capture (Google Play Store)}
+		\label{fig:playstore}
+	\end{figure}
+
+	\section{OCR Backend Comparison}
+
+	PaddleOCR was the initially planned OCR engine. When run, it recognised text correctly but returned box coordinates displaced by tens of pixels, which placed ``Confirm Booking'' below its own button; fusion then attached the label to nothing, producing an unlabelled button and an orphan text element with no error raised. The defect was found only by inspecting the overlay image. Table~\ref{tab:ocr} compares it with RapidOCR on the same controlled test.
+
+	\begin{table}[H]
+		\centering
+		\begin{tabular}{|l|c|c|}
+			\hline
+			\textbf{Metric} & \textbf{PaddleOCR 3.7} & \textbf{RapidOCR (ONNX)} \\
+			\hline
+			Box offset on single-word test at $1080\times2400$ (px) & $(-67, -59)$ & $(-3, -14)$ \\
+			\hline
+			Labels fused to correct widget (fixture) & No & All \\
+			\hline
+			End-to-end OCR time (s) & 77.5 & 4.4 \\
+			\hline
+		\end{tabular}
+		\caption{Comparison of OCR backends}
+		\label{tab:ocr}
+	\end{table}
+
+	RapidOCR was adopted as the default. Because OCR was already behind a pluggable interface, the change touched a single file.
+
+	\section{End-to-End Tasks on a Physical Device}
+
+	Table~\ref{tab:tasks} lists the tasks run end to end on a physical Android phone using the LLM grounder.
+
+	\begin{table}[H]
+		\centering
+		\small
+		\begin{tabular}{|p{6.5cm}|p{2cm}|p{2.2cm}|p{2.6cm}|}
+			\hline
+			\textbf{Command} & \textbf{LLM grounder} & \textbf{Keyword grounder} & \textbf{Notes} \\
+			\hline
+			open chrome and search for pizza & Completed & Completed & -- \\
+			\hline
+			open spotify and search for kendrick lamar & Completed & Completed & -- \\
+			\hline
+			open spotify and play the song tv off & Completed & Did not complete & Five steps; song played \\
+			\hline
+		\end{tabular}
+		\caption{Tasks completed on a physical device}
+		\label{tab:tasks}
+	\end{table}
+
+	In the Spotify task the LLM grounder chose Spotify's real search box, which perception had classified as a button, over the bottom ``Search'' navigation tab, and then chose the correct song row from a list of results --- decisions the keyword heuristic could not make.
+
+	\section{Latency and Test Results}
+
+	\begin{table}[H]
+		\centering
+		\begin{tabular}{|l|c|}
+			\hline
+			\textbf{Stage} & \textbf{Time} \\
+			\hline
+			Icon detection, cold, CPU ($1080\times2400$) & 4.8 s \\
+			\hline
+			OCR (RapidOCR), CPU & 4.4 s \\
+			\hline
+			LLM grounding call (Groq, \code{gpt-oss-120b}) & $\approx$ 0.8 s \\
+			\hline
+		\end{tabular}
+		\caption{Measured latency per stage}
+		\label{tab:latency}
+	\end{table}
+
+	\begin{table}[H]
+		\centering
+		\begin{tabular}{|l|c|}
+			\hline
+			\textbf{Test group} & \textbf{Tests} \\
+			\hline
+			Perception (28 model-free + 11 with real weights) & 39 \\
+			\hline
+			Planner (26 model-free + 3 live Gemini integration) & 29 \\
+			\hline
+			Executor, grounding and control loop & 32 \\
+			\hline
+			\textbf{Total passing} & \textbf{100} \\
+			\hline
+		\end{tabular}
+		\caption{Automated test results}
+		\label{tab:tests}
+	\end{table}
+
+	Tables~\ref{tab:latency} and \ref{tab:tests} summarise the measured latency and the automated test results.
+
+	\section{Discussion}
+
+	The results show that the modular perceive--plan--ground--act--verify design works end to end: a single natural-language command was carried through app launch, search, typing and selection to completion on a real phone. Two lessons stand out. First, perception fails silently: both the OCR displacement and a missed ``Log in'' link (classified as static text on a real capture) produced well-formed but wrong output, which is why overlay-based visual checks and explicit regression tests are part of the method. Second, reasoning-based grounding is essential; keyword matching succeeded only on the simplest tasks. Every control-loop fix came from observing a real device, not from stub tests.
+
+	The current limitations are clear. Perception thresholds were tuned mainly on a synthetic fixture; the cold vision path takes about 9 seconds on a CPU, far too slow for a loop that perceives after every action, which reinforces the accessibility tree as the primary path; grounding uses a text description only, so unlabelled icons cannot yet be selected; the Verifier is a simple hint rather than a full outcome check; and the planner and grounder currently use network-hosted models rather than an on-device model.
+
+%=====================================================================
+    \chapter{Conclusion}\label{ch:concl}
+%=====================================================================
+
+	\section{Conclusion}
+
+	This project addresses a foundational gap in AOSP: the absence of an agent layer that turns a stated intent into a completed, multi-step action across existing apps. The report presented the design of an app-agnostic agent built on a closed perceive--plan--ground--act--verify loop, with accessibility-tree perception as the primary path and a vision fallback, a hybrid planner that decomposes once and reassesses every step, an LLM-based grounder, and a safety model in which sensitive actions are gated in code and screen text is treated as untrusted data. In Phase~I the vision perception module, the Planner and an ADB-driven executor harness were implemented and verified with 100 automated tests, and the agent completed real multi-step tasks on a physical phone. The design keeps modules behind stable contracts so that moving execution and inference onto the device changes only the lowest layers.
+
+	\section{Future Scope}
+
+	Phase~II will build the on-device Android application in Kotlin, using the AccessibilityService for both accessibility-tree perception and gesture execution, and will replace the network-hosted models with a quantised on-device Llama/Gemma-class model. A full Verifier, the Room-based memory and replay database, voice input and the progress and confirmation interface will be added. The vision path will be exported to TFLite with ML Kit OCR for poorly labelled apps, and the agent will be evaluated on a benchmark such as AndroidWorld and on representative maps, cab-booking, shopping and form tasks. Longer term, reusable task memory in the style of MobileGPT could reduce cost and latency for repeated tasks.
+
+	\clearpage
+	\renewcommand{\bibname}{References}
+	\addcontentsline{toc}{chapter}{References}
+	\bibliographystyle{plain}
+	\bibliography{Ref}
+
+\end{document}

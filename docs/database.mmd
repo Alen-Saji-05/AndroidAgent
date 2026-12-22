@@ -1,0 +1,79 @@
+%% Autonomous AI Agent Layer for Android (AOSP) — Database design (Room / SQLite)
+%% Render at https://mermaid.live or on GitHub.
+erDiagram
+  TASK ||--o{ SUBGOAL : "has"
+  TASK ||--o{ STEP : "has"
+  SUBGOAL ||--o{ STEP : "drives"
+  STEP ||--o{ SCREEN_CAPTURE : "records"
+  SCREEN_CAPTURE ||--o{ UI_ELEMENT : "contains"
+  TASK ||--o{ CONFIRMATION : "logs"
+  SUBGOAL ||--o{ CONFIRMATION : "gates"
+
+  TASK {
+    int id PK
+    text command
+    text status "running | done | blocked | cancelled"
+    datetime created_at
+    datetime finished_at
+  }
+
+  SUBGOAL {
+    int id PK
+    int task_id FK
+    int position "order in plan"
+    text description
+    text success_hint
+    bool requires_confirmation
+    text status "pending | active | satisfied | failed | skipped"
+    int attempts
+  }
+
+  STEP {
+    int id PK
+    int task_id FK
+    int subgoal_id FK
+    int step_no
+    text action_type "tap | type | swipe | launch | key | wait"
+    text action_params "json: target, text, coords"
+    text grounder_reason
+    text outcome "advance | retry | revise | blocked | done"
+    datetime created_at
+  }
+
+  SCREEN_CAPTURE {
+    int id PK
+    int step_id FK
+    text phase "before | after"
+    text source "accessibility | vision"
+    int width
+    int height
+    text image_path
+    datetime captured_at
+  }
+
+  UI_ELEMENT {
+    int id PK
+    int capture_id FK
+    text element_id "e0, e1, ..."
+    text type
+    text label
+    int x1
+    int y1
+    int x2
+    int y2
+    bool interactable
+  }
+
+  CONFIRMATION {
+    int id PK
+    int task_id FK
+    int subgoal_id FK
+    text action
+    text decision "approved | denied"
+    datetime decided_at
+  }
+
+  SETTING {
+    text key PK
+    text value "model, thresholds, prefs"
+  }

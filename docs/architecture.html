@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Android Agent · Final Architecture</title>
+<style>
+  :root { color-scheme: dark; }
+  body {
+    margin: 0; padding: 32px 24px 48px;
+    background: #0f1117; color: #c9ccd1;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  header { max-width: 1100px; margin: 0 auto 20px; }
+  h1 { font-size: 22px; font-weight: 500; color: #e8eaed; margin: 0 0 6px; }
+  p.sub { margin: 0; color: #9aa0a6; font-size: 14px; }
+  .card {
+    max-width: 1100px; margin: 0 auto;
+    background: #171a22; border: 1px solid #262b36; border-radius: 14px;
+    padding: 20px; overflow-x: auto;
+  }
+  .mermaid { display: flex; justify-content: center; }
+  .mermaid .sub { font-size: 11px; opacity: .72; }
+  .legend {
+    max-width: 1100px; margin: 16px auto 0; display: flex; gap: 22px;
+    flex-wrap: wrap; font-size: 13px; color: #9aa0a6;
+  }
+  .legend b { color: #c9ccd1; font-weight: 500; }
+  footer { max-width: 1100px; margin: 22px auto 0; color: #6b7079; font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Autonomous AI Agent Layer for Android (AOSP)</h1>
+  <p class="sub">Final target architecture: fully on-device, no external API calls. Group 17.</p>
+</header>
+
+<div class="card">
+  <div class="mermaid">
+flowchart TD
+  User(("User"))
+  Dev(("Android device"))
+
+  subgraph IN["Input"]
+    voice["Voice / text input<br><span class='sub'>on-device SpeechRecognizer</span>"]
+  end
+
+  subgraph CORE["Agent core · on-device app"]
+    loop["Orchestrator loop<br><span class='sub'>perceive · plan · act · verify</span>"]
+    gate["Confirmation gate<br><span class='sub'>human approval</span>"]
+    mem["Shared state + memory<br><span class='sub'>task + screen history</span>"]
+  end
+
+  subgraph PLAN["Planning"]
+    planner["Planner<br><span class='sub'>decompose + reassess</span>"]
+  end
+
+  subgraph PERC["Screen perception"]
+    a11y["Accessibility tree<br><span class='sub'>primary path</span>"]
+    detect["Icon detector<br><span class='sub'>TFLite · vision fallback</span>"]
+    ocr["OCR<br><span class='sub'>ML Kit · on-device</span>"]
+    fuse["Fusion + classify"]
+    state["Screen state<br><span class='sub'>UIElement schema</span>"]
+  end
+
+  subgraph GROUND["Action grounding"]
+    grounder["Grounder<br><span class='sub'>element selection</span>"]
+  end
+
+  subgraph ACT["Action + verification"]
+    exec["Executor<br><span class='sub'>gestures + text</span>"]
+    verify["Verifier<br><span class='sub'>check outcome</span>"]
+  end
+
+  subgraph MODEL["On-device inference"]
+    infer["LLM runtime<br><span class='sub'>Llama / Gemma · NNAPI / GPU</span>"]
+  end
+
+  subgraph PLAT["Android platform"]
+    accsvc["AccessibilityService<br><span class='sub'>eyes + hands</span>"]
+  end
+
+  db[("SQLite / Room<br><span class='sub'>logs + replay</span>")]
+
+  User -->|"voice or text"| voice
+  voice --> loop
+  loop -->|"decompose / reassess"| planner
+  planner -->|"local reasoning"| infer
+  grounder -->|"local reasoning"| infer
+  loop <-->|"context"| mem
+  loop -->|"request approval"| gate
+
+  loop -->|"read screen"| a11y
+  loop -.->|"fallback"| detect
+  detect --> fuse
+  ocr --> fuse
+  a11y --> state
+  fuse --> state
+  state --> grounder
+
+  gate -->|"approved"| exec
+  grounder --> exec
+  exec --> accsvc
+  accsvc -->|"gestures"| Dev
+  Dev -.->|"a11y tree"| accsvc
+  accsvc --> a11y
+  Dev -.->|"screenshot"| detect
+  exec --> verify
+  verify -->|"deviation → replan"| planner
+  exec -->|"action log"| db
+
+  classDef core fill:#d7e6fb,stroke:#6f97d1,color:#1c3f70;
+  classDef plan fill:#fbf0cd,stroke:#d4a949,color:#6a4d0a;
+  classDef perc fill:#d5efd7,stroke:#5cab68,color:#1d5828;
+  classDef grnd fill:#fbdde7,stroke:#d5779a,color:#7c2446;
+  classDef act fill:#d7e6fb,stroke:#6f97d1,color:#1c3f70;
+  classDef model fill:#ccecdf,stroke:#46ab8a,color:#12503d;
+  classDef store fill:#e7e5de,stroke:#b1afa6,color:#38382f;
+  classDef actor fill:#e4dffb,stroke:#948ad4,color:#312768;
+
+  class voice core;
+  class loop,gate,mem core;
+  class planner plan;
+  class a11y,detect,ocr,fuse,state perc;
+  class grounder grnd;
+  class exec,verify act;
+  class accsvc act;
+  class infer model;
+  class db store;
+  class User,Dev actor;
+
+  style IN fill:#8b90961a,stroke:#8b909655,color:#9aa0a6;
+  style CORE fill:#8b90961a,stroke:#8b909655,color:#9aa0a6;
+  style PLAN fill:#8b90961a,stroke:#8b909655,color:#9aa0a6;
+  style PERC fill:#8b90961a,stroke:#8b909655,color:#9aa0a6;
+  style GROUND fill:#8b90961a,stroke:#8b909655,color:#9aa0a6;
+  style ACT fill:#8b90961a,stroke:#8b909655,color:#9aa0a6;
+  style MODEL fill:#8b90961a,stroke:#8b909655,color:#9aa0a6;
+  style PLAT fill:#8b90961a,stroke:#8b909655,color:#9aa0a6;
+  </div>
+</div>
+
+<div class="legend">
+  <span><b>Solid arrow:</b> main flow</span>
+  <span><b>Dashed arrow:</b> fallback / device return</span>
+  <span><b>Circles:</b> actors (user, device)</span>
+  <span><b>No network:</b> every node runs on the phone</span>
+</div>
+
+<footer>Autonomous AI Agent Layer for Android (AOSP) · Group 17 · see docs/ARCHITECTURE.md for the walkthrough.</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<script>
+  mermaid.initialize({
+    startOnLoad: true, theme: 'base', securityLevel: 'loose',
+    flowchart: { htmlLabels: true, curve: 'basis', nodeSpacing: 44, rankSpacing: 55, padding: 12 },
+    themeVariables: {
+      fontFamily: 'ui-sans-serif, system-ui, -apple-system, sans-serif',
+      fontSize: '14px', lineColor: '#8b9096', textColor: '#c2c6cc',
+      mainBkg: 'transparent', edgeLabelBackground: '#171a22'
+    }
+  });
+</script>
+</body>
+</html>

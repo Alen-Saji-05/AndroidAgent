@@ -1,0 +1,42 @@
+%% Autonomous AI Agent Layer for Android (AOSP) — Sequence Diagram (one task)
+%% Render at https://mermaid.live or on GitHub.
+sequenceDiagram
+  autonumber
+  actor User
+  participant O as Orchestrator loop
+  participant PL as Planner
+  participant PE as Perception
+  participant G as Grounder
+  participant M as On-device LLM
+  participant EX as Executor
+  participant D as Device (AccessibilityService)
+
+  User->>O: command (voice / text)
+  O->>PL: decompose(goal)
+  PL->>M: reason
+  M-->>PL: subgoals
+  PL-->>O: plan
+
+  loop each step until done or blocked
+    O->>PE: perceive screen
+    PE->>D: screencap / a11y tree
+    D-->>PE: screen contents
+    PE-->>O: screen state
+    opt sensitive subgoal
+      O->>User: request approval
+      User-->>O: approve
+    end
+    O->>G: ground(subgoal, screen)
+    G->>M: reason (select element)
+    M-->>G: action
+    G-->>O: action
+    O->>EX: execute(action)
+    EX->>D: tap / type / swipe
+    O->>PE: re-perceive
+    PE-->>O: new screen state
+    O->>PL: reassess(new screen)
+    PL->>M: reason (verify)
+    M-->>PL: verdict
+    PL-->>O: advance / replan
+  end
+  O-->>User: task complete

@@ -1,0 +1,93 @@
+%% Autonomous AI Agent Layer for Android (AOSP) — final on-device architecture
+%% Fully on-device: no external API calls. Render at https://mermaid.live or on GitHub.
+flowchart TD
+  User(("User"))
+  Dev(("Android device"))
+
+  subgraph IN["Input"]
+    voice["Voice / text input<br><small>on-device SpeechRecognizer</small>"]
+  end
+
+  subgraph CORE["Agent core · on-device app"]
+    loop["Orchestrator loop<br><small>perceive · plan · act · verify</small>"]
+    gate["Confirmation gate<br><small>human approval</small>"]
+    mem["Shared state + memory<br><small>task + screen history</small>"]
+  end
+
+  subgraph PLAN["Planning"]
+    planner["Planner<br><small>decompose + reassess</small>"]
+  end
+
+  subgraph PERC["Screen perception"]
+    a11y["Accessibility tree<br><small>primary path</small>"]
+    detect["Icon detector<br><small>TFLite · vision fallback</small>"]
+    ocr["OCR<br><small>ML Kit · on-device</small>"]
+    fuse["Fusion + classify"]
+    state["Screen state<br><small>UIElement schema</small>"]
+  end
+
+  subgraph GROUND["Action grounding"]
+    grounder["Grounder<br><small>element selection</small>"]
+  end
+
+  subgraph ACT["Action + verification"]
+    exec["Executor<br><small>gestures + text</small>"]
+    verify["Verifier<br><small>check outcome</small>"]
+  end
+
+  subgraph MODEL["On-device inference"]
+    infer["LLM runtime<br><small>Llama / Gemma · NNAPI / GPU</small>"]
+  end
+
+  subgraph PLAT["Android platform"]
+    accsvc["AccessibilityService<br><small>eyes + hands</small>"]
+  end
+
+  db[("SQLite / Room<br><small>logs + replay</small>")]
+
+  User -->|"voice or text"| voice
+  voice --> loop
+  loop -->|"decompose / reassess"| planner
+  planner -->|"local reasoning"| infer
+  grounder -->|"local reasoning"| infer
+  loop <-->|"context"| mem
+  loop -->|"request approval"| gate
+
+  loop -->|"read screen"| a11y
+  loop -.->|"fallback"| detect
+  detect --> fuse
+  ocr --> fuse
+  a11y --> state
+  fuse --> state
+  state --> grounder
+
+  gate -->|"approved"| exec
+  grounder --> exec
+  exec --> accsvc
+  accsvc -->|"gestures"| Dev
+  Dev -.->|"a11y tree"| accsvc
+  accsvc --> a11y
+  Dev -.->|"screenshot"| detect
+  exec --> verify
+  verify -->|"deviation → replan"| planner
+  exec -->|"action log"| db
+
+  classDef core fill:#d7e6fb,stroke:#6f97d1,color:#1c3f70;
+  classDef plan fill:#fbf0cd,stroke:#d4a949,color:#6a4d0a;
+  classDef perc fill:#d5efd7,stroke:#5cab68,color:#1d5828;
+  classDef grnd fill:#fbdde7,stroke:#d5779a,color:#7c2446;
+  classDef act fill:#d7e6fb,stroke:#6f97d1,color:#1c3f70;
+  classDef model fill:#ccecdf,stroke:#46ab8a,color:#12503d;
+  classDef store fill:#e7e5de,stroke:#b1afa6,color:#38382f;
+  classDef actor fill:#e4dffb,stroke:#948ad4,color:#312768;
+
+  class voice core;
+  class loop,gate,mem core;
+  class planner plan;
+  class a11y,detect,ocr,fuse,state perc;
+  class grounder grnd;
+  class exec,verify act;
+  class accsvc act;
+  class infer model;
+  class db store;
+  class User,Dev actor;
