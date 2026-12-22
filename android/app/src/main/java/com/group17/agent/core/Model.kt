@@ -57,11 +57,14 @@ enum class UpdateKind(val value: String) {
 
 data class Subgoal(
     val id: String,
-    val description: String,
+    /** var: a {name} from the scratchpad is filled in with its real value before the step runs. */
+    var description: String,
     val successHint: String = "",
     var requiresConfirmation: Boolean = false,
     var status: SubgoalStatus = SubgoalStatus.PENDING,
     var attempts: Int = 0,
+    /** Scratchpad name for a value this step shows that a later step needs ("forecast"). */
+    val saveAs: String = "",
 ) {
     /** Shown to the user on the approval step (a contact's name and number). Kept out of the
      *  constructor so it is never copied, printed or put in a prompt (D34). */

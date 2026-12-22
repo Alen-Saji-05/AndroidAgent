@@ -17,7 +17,7 @@ from .redact import redact_text
 if TYPE_CHECKING:
     from perception.schema import ScreenState
 
-WINDOW = 8              # steps kept
+WINDOW = 16             # steps kept
 LOOP_VISITS = 3         # same screen this many times => looping
 
 

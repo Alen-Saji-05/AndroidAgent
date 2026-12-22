@@ -24,6 +24,8 @@ class SettingsActivity : ComponentActivity() {
             // On only if the permission is still granted (the user can revoke it in system settings).
             contactsEnabled = s.contactsEnabled && ContactsRepository.granted(this),
             contactAliases = s.contactAliases,
+            rememberRuns = s.rememberRuns,
+            savedCount = WalkthroughFiles.store(this).count(),
         )
         setContent {
             AgentTheme {
@@ -37,8 +39,10 @@ class SettingsActivity : ComponentActivity() {
                         s.plannerGroqModel = f.plannerGroqModel
                         s.speakReplies = f.speakReplies
                         s.contactsEnabled = f.contactsEnabled; s.contactAliases = f.contactAliases
+                        s.rememberRuns = f.rememberRuns
                     },
                     onBack = ::finish,
+                    onForgetRuns = { WalkthroughFiles.store(this).clear() },
                 )
             }
         }

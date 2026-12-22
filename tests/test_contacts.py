@@ -34,13 +34,9 @@ def test_full_name_is_exact():
     assert r.kind == "one" and r.contact.name == "Rahul Kumar"
 
 
-def test_first_name_alone_is_ambiguous_with_two_rahuls():
-    r = BOOK.resolve("message Rahul hello")
-    assert r.kind == "ambiguous" and {c.name for c in r.contacts} == {"Rahul Kumar", "Rahul Menon"}
-
-
-def test_first_name_alone_is_fine_when_unique():
-    assert BOOK.resolve("call Anita").contact.name == "Anita Sharma"
+def test_first_name_alone_matches_nobody():
+    assert BOOK.resolve("message Rahul hello").kind == "none"
+    assert BOOK.resolve("call Anita").kind == "none"     # even when only one Anita exists
 
 
 def test_alias_set_by_the_user():
@@ -52,9 +48,9 @@ def test_alias_beats_ambiguity_and_is_not_inferred():
     assert ContactBook(BOOK.contacts).resolve("call mom").kind == "none"  # no alias, no guess
 
 
-def test_misheard_name_one_typo_and_accents():
-    assert BOOK.resolve("call Anitha").contact.name == "Anita Sharma"
-    assert BOOK.resolve("call Jose").contact.name == "José Álvarez"
+def test_misspelt_name_matches_nobody_but_accents_do_not_matter():
+    assert BOOK.resolve("call Anitha Sharma").kind == "none"
+    assert BOOK.resolve("call Jose Alvarez").contact.name == "José Álvarez"
 
 
 def test_unknown_name_is_none():
@@ -132,7 +128,7 @@ def _loop(book, confirm, choose=None, planner=None):
 
 def test_planner_gets_the_name_never_the_number():
     p = _Planner()
-    _loop(BOOK, lambda s: True, planner=p).run("call Anita")
+    _loop(BOOK, lambda s: True, planner=p).run("call Anita Sharma")
     assert 'Anita Sharma' in p.contexts[0]
     assert "1234567890" not in p.contexts[0]
 
@@ -144,31 +140,32 @@ def test_call_step_is_gated_even_if_the_model_did_not_flag_it():
         asked.append((sg.description, getattr(sg, "confirm_detail", "")))
         return False
 
-    r = _loop(BOOK, deny).run("call Anita")
+    r = _loop(BOOK, deny).run("call Anita Sharma")
     assert r.stopped == "denied"
     assert asked == [("Tap the Call button", "Anita Sharma · +911234567890")]
 
 
 def test_approved_call_runs_and_is_asked_only_once():
     asked = []
-    r = _loop(BOOK, lambda sg: asked.append(sg.id) or True).run("call Anita")
+    r = _loop(BOOK, lambda sg: asked.append(sg.id) or True).run("call Anita Sharma")
     assert r.stopped == "done" and asked == ["s1"]
 
 
-def test_ambiguous_name_stops_unless_the_user_chooses():
+def test_first_name_only_gives_the_planner_no_contact():
     p = _Planner()
-    r = _loop(BOOK, lambda s: True, planner=p).run("message Rahul hi")
-    assert r.stopped == "ambiguous" and r.plan is None and p.contexts == []
-
-    seen = []
-    pick = lambda cs: seen.append([c.name for c in cs]) or cs[1]
-    p2 = _Planner()
-    _loop(BOOK, lambda s: True, choose=pick, planner=p2).run("message Rahul hi")
-    assert sorted(seen[0]) == ["Rahul Kumar", "Rahul Menon"]
-    assert "Rahul" in p2.contexts[0]
+    _loop(BOOK, lambda s: True, planner=p).run("message Rahul hi")
+    assert p.contexts in ([], [None]) or "Rahul Kumar" not in str(p.contexts)
 
 
 def test_no_contacts_means_the_loop_is_unchanged():
     asked = []
-    r = _loop(None, lambda sg: asked.append(sg.id) or True).run("call Anita")
+    r = _loop(None, lambda sg: asked.append(sg.id) or True).run("call Anita Sharma")
     assert r.stopped == "done" and asked == []
+
+
+def test_full_name_and_surname_are_required():
+    book = ContactBook([Contact("Allen Issac", ["1"]), Contact("Alan Shaji", ["2"])])
+    assert book.resolve("send hi to Alan Shaji on WhatsApp").contact.name == "Alan Shaji"
+    assert book.resolve("send hi to Allen Issac on WhatsApp").contact.name == "Allen Issac"
+    assert book.resolve("send hi to Alan on WhatsApp").kind == "none"
+    assert book.resolve("send hi to Alan Isaac on WhatsApp").kind == "none"    # spelt differently

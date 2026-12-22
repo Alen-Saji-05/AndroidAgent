@@ -27,6 +27,11 @@ subgoals that a separate Executor will carry out one at a time.
 Rules:
 - Keep subgoals coarse and screen-level ("Set the destination to X"), not \
 low-level taps. The Executor decides taps; you decide intent.
+- To reach a person, chat, contact or item inside an app, plan a subgoal that uses the \
+app's search ("Search for X using the search field"), not scrolling through a list.
+- If the task uses more than one app, give each app its own section of subgoals and \
+start every section with "Open <exact app name>" (e.g. "Open WhatsApp"), even when \
+returning to an app used earlier. Finish everything in one app before opening the next.
 - 3 to 8 subgoals. Fewer is better. Do not invent steps for screens you cannot \
 predict; the plan will be revised against the real screen as it runs.
 - Each subgoal needs a success_hint: a short, observable description of what the \
@@ -34,6 +39,10 @@ screen will show once it is done.
 - {SENSITIVE_POLICY}
 - Never include logging in, entering passwords, or solving CAPTCHAs as something \
 you do yourself; if needed, make it a confirmation-required subgoal for the user.
+- If a later subgoal needs information that only appears on screen during the \
+task (a forecast, an address, a price), say so in that subgoal ("type the actual \
+forecast shown in Chrome"); never write a placeholder like "the weather details" \
+as if it were the text itself. It will be filled in with the real values later.
 - Also write what a friendly voice assistant would say out loud, in plain words: \
 "reply", one short sentence acknowledging the request (e.g. "Sure, searching for \
 pizza in Chrome."), and "done_reply", one short sentence to say once it is \
@@ -59,6 +68,13 @@ replacement subgoals for the remainder, from the active one onward.
 - "blocked": cannot proceed without the user (login wall, error, dead end).
 - "needs_confirmation": the next thing to do is sensitive and must be approved \
 by the user first.
+
+CARRYING DATA: the Executor sees only one subgoal at a time and types its text \
+literally. If the current screen shows information a later subgoal needs (a \
+forecast, address, price, code), do not "advance" yet. Answer "revise" and rewrite \
+the later subgoals with the ACTUAL values copied from the screen, short and quoted \
+(e.g. type the message "Mumbai: 31C, light rain, 70% humidity"). Never leave a \
+placeholder for the Executor to type.
 
 When revising, only rewrite the road ahead; do not touch already-satisfied \
 subgoals. {SENSITIVE_POLICY}

@@ -73,6 +73,12 @@ class Settings(context: Context) {
         get() = p.getString("contact_aliases", "") ?: ""
         set(v) = p.edit().putString("contact_aliases", v).apply()
 
+    /** Remember how a finished task was done and replay it, without the models, when the same
+     *  command is given again (D35). Off by default; viewable count and erasable in Settings. */
+    var rememberRuns: Boolean
+        get() = p.getBoolean("remember_runs", false)
+        set(v) = p.edit().putBoolean("remember_runs", v).apply()
+
     var llmVerifier: Boolean
         get() = p.getBoolean("llm_verifier", true)
         set(v) = p.edit().putBoolean("llm_verifier", v).apply()

@@ -900,3 +900,71 @@ Rules, enforced in code rather than in prompts:
 
 Switch off with `AgentLoop(memory_enabled=False)`. Tests: `tests/test_memory.py`,
 `tests/test_loop_memory.py`, `tests/test_memory_store.py`.
+
+## D35 — Walkthrough replay (Android)
+
+Status: built on the phone (`core/Walkthrough.kt`, `AgentLoop`), off by default (Settings > Memory).
+Python harness not ported.
+
+A task that finished once is saved as the steps that worked and, for the same command, run
+again with no model calls: no planner, grounder or verifier. This cuts latency and the rate
+limits that stopped runs (Groq 429).
+
+- **What is saved:** per step, the screen it started on (package plus a set of
+  `type:label` signatures of interactable elements, digits normalised) and the actions it took,
+  each described by the element's type and label, never coordinates. Only steps the verifier
+  judged to have moved the screen. Runs that did not reach `done` are not saved. Up to 30 on
+  the phone, oldest dropped; "Forget all" in Settings clears them.
+- **Match:** exact command (case and punctuation ignored), screen similarity >= 0.6
+  (Jaccard), and the target element must be found uniquely by type and label. Otherwise replay
+  stops and the normal loop takes over with a note of what was already done. Two such
+  mismatches retire the walkthrough.
+- **Replay never crosses:** a step the planner flagged `requires_confirmation`, a step the user
+  approved, a step whose description names an irreversible action (send, pay, buy, delete,
+  call, ...), or a step that typed text the command did not contain (a value read off an
+  earlier screen would be stale). Replay stops BEFORE it and the normal loop, with its
+  confirmation gate (D15), runs the rest. A run whose first step is such a step is not saved.
+- Replay finishes as `done` only if the last screen also matches the one recorded.
+- Screen text is still data (D16); nothing here lets memory approve anything (D34).
+
+Tests: `WalkthroughTest` in `CoreTest.kt`.
+
+**Templates (D35 addendum).** A saved run also serves commands of the same shape. The saved and
+the new command are lined up word by word (LCS): shared words are anchors, the differing spans
+(each non-empty, at most 3, anchors >= 2 and >= half the words) are slots, e.g. "send hi to Alan
+Isaac on WhatsApp" vs "send tomorrow to Abdul on WhatsApp". Each slot's saved words are swapped for
+the new ones in typed text, element labels, screen signatures and subgoal text. Refused when a
+slot was never typed or tapped in the saved steps, or when any text that would be typed is not
+made of words of the NEW command (so a stale message can never be typed). Boundaries,
+similarity checks and the confirmation gate are unchanged.
+
+**Search first (prompt rule, both sides).** To find a person, chat, item or message the grounder
+uses the app's own search and types the name instead of scrolling; deep inside a screen with no
+search control it presses Back until the main screen shows one. The planner plans a "search"
+subgoal for it. App-agnostic wording, no per-app rules (CLAUDE.md).
+
+
+## D36 — Multi-app: scratchpad, one section per app, direct switching, per-app replay
+
+Status: built on the phone. Python harness: the per-app section rule and the "switch to / go
+back to <app>" launch only; scratchpad and segments not ported.
+
+- **Scratchpad** (`core/Scratchpad.kt`): the planner marks the subgoal whose screen shows a
+  value with `"save_as": "forecast"` and writes later subgoals with `{forecast}`. Before such a
+  step runs (and before its approval prompt) one small model call copies the value out of the
+  text of screens seen so far, and the step's description gets the real text. Unknown or
+  unfound names become "the forecast shown earlier", never a literal brace. Values are capped
+  at 160 characters and are only data; the step they land in is still gated (D15, D16).
+- **One section per app:** the planner starts each app's part with "Open <exact app name>",
+  also when returning to an app, and finishes one app before the next.
+- **Direct switching:** "switch to", "switch back to", "go back to", "return to" and "back to"
+  <app> launch the app by intent, like "open" (D20 whole-name rule unchanged).
+- **Per-app segments:** a finished run also saves each app's part (the steps between one
+  launch and the next) keyed by `in <package>: <subgoals>` (`seg:` keys, kept apart from whole
+  runs). Right after the loop opens an app, the coming subgoals for it are matched against
+  saved parts (exact, then the D35 template alignment) and replayed with no model calls. The
+  plan advances only if the whole part replayed and none of its subgoals needs approval.
+- Template change (D35): a replay step that would type words the new command does not
+  contain now becomes a stop instead of rejecting the whole walkthrough.
+
+Tests: `MultiAppTest` in `CoreTest.kt`.

@@ -21,6 +21,14 @@ private val BOOK = ContactBook(
 )
 
 class ContactMatchingTest {
+    @Test fun fullNameAndSurnameAreRequired() {
+        val book = ContactBook(listOf(Contact("Allen Issac", listOf("1")), Contact("Alan Shaji", listOf("2"))))
+        assertEquals("Alan Shaji", book.resolve("send hi to Alan Shaji on WhatsApp").contact?.name)
+        assertEquals("Allen Issac", book.resolve("send hi to Allen Issac on WhatsApp").contact?.name)
+        assertEquals(ResolutionKind.NONE, book.resolve("send hi to Alan on WhatsApp").kind)
+        assertEquals(ResolutionKind.NONE, book.resolve("send hi to Alan Isaac on WhatsApp").kind)
+    }
+
     @Test fun intentGate() {
         assertTrue(hasContactIntent("call Anita"))
         assertTrue(hasContactIntent("text Rahul I'm late"))
@@ -34,14 +42,10 @@ class ContactMatchingTest {
         assertEquals("Rahul Kumar", r.contact?.name)
     }
 
-    @Test fun sharedFirstNameIsAmbiguous() {
-        val r = BOOK.resolve("message Rahul hello")
-        assertEquals(ResolutionKind.AMBIGUOUS, r.kind)
-        assertEquals(setOf("Rahul Kumar", "Rahul Menon"), r.contacts.map { it.name }.toSet())
+    @Test fun firstNameAloneMatchesNobody() {
+        assertEquals(ResolutionKind.NONE, BOOK.resolve("message Rahul hello").kind)
+        assertEquals(ResolutionKind.NONE, BOOK.resolve("call Anita").kind)
     }
-
-    @Test fun uniqueFirstNameIsFine() =
-        assertEquals("Anita Sharma", BOOK.resolve("call Anita").contact?.name)
 
     @Test fun aliasesAreOnlyTheUsers() {
         assertEquals("Mother", BOOK.resolve("call mom").contact?.name)
@@ -50,8 +54,8 @@ class ContactMatchingTest {
     }
 
     @Test fun misheardNameAndAccents() {
-        assertEquals("Anita Sharma", BOOK.resolve("call Anitha").contact?.name)
-        assertEquals("José Álvarez", BOOK.resolve("call Jose").contact?.name)
+        assertEquals(ResolutionKind.NONE, BOOK.resolve("call Anitha Sharma").kind)
+        assertEquals("José Álvarez", BOOK.resolve("call Jose Alvarez").contact?.name)
     }
 
     @Test fun unknownNameMatchesNothing() =
@@ -115,7 +119,7 @@ class ContactLoopTest {
 
     @Test fun plannerGetsTheNameNeverTheNumber() {
         val llm = Recorder()
-        loop(llm, Listener()).run("call Anita")
+        loop(llm, Listener()).run("call Anita Sharma")
         assertTrue(llm.prompts.first().contains("Anita Sharma"))
         assertTrue(llm.prompts.none { "1234567890" in it })
     }
@@ -123,7 +127,7 @@ class ContactLoopTest {
     @Test fun callStepIsGatedEvenIfTheModelDidNotFlagIt() {
         val dev = CallDevice()
         val l = Listener(approve = false)
-        val r = loop(Recorder(), l, dev).run("call Anita")
+        val r = loop(Recorder(), l, dev).run("call Anita Sharma")
         assertEquals("denied", r.stopped)
         assertEquals(listOf("Tap the Call button" to "Anita Sharma · +911234567890"), l.asked)
         assertTrue(dev.actions.isEmpty())
@@ -131,27 +135,21 @@ class ContactLoopTest {
 
     @Test fun approvedCallIsAskedOnce() {
         val l = Listener(approve = true)
-        loop(Recorder(), l).run("call Anita")
+        loop(Recorder(), l).run("call Anita Sharma")
         assertEquals(1, l.asked.size)
     }
 
-    @Test fun ambiguousStopsUnlessTheUserChooses() {
+    @Test fun firstNameOnlyNeverReachesAContact() {
         val llm = Recorder()
-        val none = Listener(approve = true, pick = null)
-        val r = loop(llm, none).run("message Rahul hi")
-        assertEquals("ambiguous", r.stopped)
-        assertNull(r.plan)
-        assertTrue(llm.prompts.isEmpty())                       // nothing was sent to a model
-        assertEquals(2, none.offered.size)
-
-        val llm2 = Recorder()
-        loop(llm2, Listener(approve = true, pick = BOOK.contacts.first { it.name == "Rahul Menon" })).run("message Rahul hi")
-        assertTrue(llm2.prompts.first().contains("Rahul Menon"))
+        val l = Listener(approve = true, pick = null)
+        loop(llm, l).run("message Rahul hi")
+        assertTrue(l.offered.isEmpty())                          // nobody offered, nobody guessed
+        assertTrue(llm.prompts.none { it.contains("Rahul Kumar") || it.contains("Rahul Menon") })
     }
 
     @Test fun contactsOffMeansNoChange() {
         val l = Listener(approve = true)
-        val r = loop(Recorder(), l, book = null).run("call Anita")
+        val r = loop(Recorder(), l, book = null).run("call Anita Sharma")
         // Not gated and not denied: the run gets past the approval point untouched. (The
         // sparse fake screen then stops it as unreadable, which is beside the point here.)
         assertTrue(l.asked.isEmpty())

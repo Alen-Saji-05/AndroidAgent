@@ -106,10 +106,8 @@ class ContactBook(contacts: List<Contact>, aliases: Map<String, String> = emptyM
             if (target == key && containsRun(words, alias.split(" "))) return 100
         }
         if (containsRun(words, name)) return 90 + name.size
-        val usable = name.filter { it.length >= 3 && it !in IGNORE }
-        val goalWords = words.filter { it.length >= 3 && it !in IGNORE }
-        if (usable.any { it in goalWords }) return 50
-        if (usable.any { t -> t.length >= 5 && goalWords.any { w -> w.length >= 5 && withinOneEdit(t, w) } }) return 40
+// Exact names only: the whole saved name must appear in the command, in order. No
+        // first-name-only or misspelt matches: a wrong guess sends to the wrong person.
         return 0
     }
 }

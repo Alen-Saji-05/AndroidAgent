@@ -130,13 +130,8 @@ class ContactBook:
                 return 100
         if _contains_run(words, name):
             return 90 + len(name)
-        usable = [t for t in name if len(t) >= 3 and t not in _IGNORE]
-        goal_words = [w for w in words if len(w) >= 3 and w not in _IGNORE]
-        if any(t in goal_words for t in usable):
-            return 50
-        if any(len(t) >= 5 and any(len(w) >= 5 and _within_one_edit(t, w) for w in goal_words)
-               for t in usable):
-            return 40
+# Exact names only: the whole saved name must appear in the command, in order. No
+        # first-name-only or misspelt matches: a wrong guess sends to the wrong person.
         return 0
 
 

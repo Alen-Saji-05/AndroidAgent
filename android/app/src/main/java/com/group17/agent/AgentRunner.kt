@@ -76,6 +76,8 @@ object AgentRunner {
             verifier = if (s.llmVerifier) LlmVerifier(groq) else HeuristicVerifier(),
             device = service, listener = listener,
             contacts = { ContactsRepository.book(context) },
+            walkthroughs = if (s.rememberRuns) WalkthroughFiles.store(context) else null,
+            extractor = groq,
         )
         loop = l
         AgentUiController.runStarted(goal)       // the bubble shows the run, Stop → stop()
@@ -118,7 +120,18 @@ object AgentRunner {
         return when {
             "HTTP 503" in m || "UNAVAILABLE" in m || "high demand" in m ->
                 "The model is busy right now. Try again in a minute."
-            "HTTP 429" in m -> "Model rate limit reached. Wait a bit, then try again."
+            "HTTP 429" in m -> {
+                // Say WHICH model ran out and of what, so the user knows what to change.
+                val who = Regex("(Groq|Gemini) ([^:\\s]+): HTTP 429").find(m)?.let { "${it.groupValues[1]} (${it.groupValues[2]})" }
+                    ?: "The model"
+                val per = Regex("(tokens|requests) per (minute|day)", RegexOption.IGNORE_CASE).find(m)?.value?.lowercase()
+                when {
+                    per?.endsWith("day") == true ->
+                        "$who used up its $per. Switch that model in Settings, or wait until tomorrow."
+                    per != null -> "$who hit its $per limit. Wait a minute, then try again."
+                    else -> "$who rate limit reached. Wait a bit, then try again."
+                }
+            }
             "HTTP 401" in m || "HTTP 403" in m || "API key" in m ->
                 "An API key was rejected. Check your keys in Settings."
             "HTTP 5" in m -> "The model service had an error. Try again."

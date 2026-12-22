@@ -80,7 +80,8 @@ def best_match(subgoal_desc: str, screen: "ScreenState", *, threshold: float = 0
     return None
 
 
-_OPEN_HINT = re.compile(r"^\s*(?:open|launch|start|go to)\s+(.+)", re.I)
+_OPEN_HINT = re.compile(
+    r"^\s*(?:open|launch|start|go to|switch to|switch back to|go back to|return to|back to)\s+(.+)", re.I)
 # Package parts that name a vendor or a namespace, never a specific app.
 _PKG_GENERIC = {
     "com", "org", "net", "io", "co", "in", "app", "apps", "android", "mobile",

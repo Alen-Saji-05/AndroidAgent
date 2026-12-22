@@ -8,6 +8,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -69,11 +71,14 @@ data class SettingsForm(
     val speakReplies: Boolean = true,
     val contactsEnabled: Boolean = false,
     val contactAliases: String = "",
+    val rememberRuns: Boolean = false,
+    val savedCount: Int = 0,
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(initial: SettingsForm, onSave: (SettingsForm) -> Unit, onBack: () -> Unit) {
+fun SettingsScreen(initial: SettingsForm, onSave: (SettingsForm) -> Unit, onBack: () -> Unit,
+                   onForgetRuns: () -> Unit = {}) {
     var geminiKey by rememberSaveable { mutableStateOf(initial.geminiKey) }
     var groqKey by rememberSaveable { mutableStateOf(initial.groqKey) }
     var geminiModel by rememberSaveable { mutableStateOf(initial.geminiModel) }
@@ -86,6 +91,8 @@ fun SettingsScreen(initial: SettingsForm, onSave: (SettingsForm) -> Unit, onBack
     var speakReplies by rememberSaveable { mutableStateOf(initial.speakReplies) }
     var contactsEnabled by rememberSaveable { mutableStateOf(initial.contactsEnabled) }
     var contactAliases by rememberSaveable { mutableStateOf(initial.contactAliases) }
+    var rememberRuns by rememberSaveable { mutableStateOf(initial.rememberRuns) }
+    var savedCount by rememberSaveable { mutableStateOf(initial.savedCount) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -100,7 +107,7 @@ fun SettingsScreen(initial: SettingsForm, onSave: (SettingsForm) -> Unit, onBack
     fun save() {
         onSave(SettingsForm(geminiKey, groqKey, geminiModel, groqModel, llmVerifier, pcMode,
             plannerProvider, plannerGroqKey, plannerGroqModel, speakReplies,
-            contactsEnabled, contactAliases))
+            contactsEnabled, contactAliases, rememberRuns))
         scope.launch { snackbar.showSnackbar("Settings saved") }
     }
 
@@ -182,6 +189,27 @@ fun SettingsScreen(initial: SettingsForm, onSave: (SettingsForm) -> Unit, onBack
                         )
                         Hint("One per line: a word you say = the contact's name. Only nicknames you " +
                             "write here are used; none are guessed.")
+                    }
+                }
+
+                HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                Section("Memory")
+                ListItem(
+                    headlineContent = { Text("Remember how tasks were done") },
+                    supportingContent = {
+                        Text("After a task finishes, the steps that worked are kept on this phone. " +
+                            "Asking the exact same thing again replays them without calling the AI, " +
+                            "and only while each screen still looks the same. Sending, paying, " +
+                            "calling and anything typed that you didn't say always go back to the " +
+                            "normal flow and ask first.")
+                    },
+                    trailingContent = { Switch(checked = rememberRuns, onCheckedChange = { rememberRuns = it }) },
+                )
+                if (savedCount > 0) {
+                    Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("$savedCount saved", modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.bodyMedium)
+                        TextButton(onClick = { onForgetRuns(); savedCount = 0 }) { Text("Forget all") }
                     }
                 }
 

@@ -252,3 +252,250 @@ class RetryPolicyTest {
         assertFalse(isRetryable(LlmException("Gemini API key not set")))
     }
 }
+
+class WalkthroughTest {
+    private val planOne = """{"subgoals":[{"description":"Tap Search","success_hint":"results shown"}]}"""
+    private val noModel = object : LlmClient {
+        var calls = 0
+        override fun chatJson(system: String, user: String): JSONObject { calls++; throw RuntimeException("no model") }
+    }
+
+    private fun loop(llm: LlmClient, dev: FakeDevice, store: WalkthroughStore?, confirm: Boolean = false) = AgentLoop(
+        Planner(llm), Grounder(llm), LlmVerifier(llm), dev,
+        object : LoopListener { override fun confirm(subgoal: Subgoal) = confirm },
+        walkthroughs = store)
+
+    private fun twoScreens() = FakeDevice(ArrayDeque(listOf(screenOf("Search", "Home"), screenOf("Results", "Home"))))
+
+    private fun recordOnce(store: WalkthroughStore) {
+        val llm = Scripted(
+            "operates" to listOf(planOne),
+            "Executor" to listOf("""{"action":"tap","element":"e0"}"""),
+            "Verifier" to listOf("""{"verdict":"success","confidence":0.9,"reason":"results"}"""))
+        assertEquals("done", loop(llm, twoScreens(), store).run("Search").stopped)
+    }
+
+    @Test fun keyIgnoresCaseAndPunctuation() {
+        assertEquals("open chrome and search pizza", Walkthroughs.key("  Open Chrome, and search: PIZZA! "))
+    }
+
+    @Test fun aFinishedRunIsSavedAndReplayedWithoutAnyModelCall() {
+        val store = MemoryWalkthroughStore()
+        val llm = Scripted(
+            "operates" to listOf(planOne),
+            "Executor" to listOf("""{"action":"tap","element":"e0"}"""),
+            "Verifier" to listOf("""{"verdict":"success","confidence":0.9,"reason":"results"}"""))
+        val first = loop(llm, twoScreens(), store).run("Search")
+        assertEquals("done", first.stopped)
+        assertEquals(1, store.count())
+
+        val dev = twoScreens()
+        val second = loop(noModel, dev, store).run("search!")      // same command, other punctuation
+        assertEquals("done", second.stopped)
+        assertEquals(0, noModel.calls)
+        assertEquals(listOf<Action>(Action.Tap(540, 160)), dev.actions)
+        assertEquals("replayed from memory", second.steps.single().note)
+    }
+
+    @Test fun aChangedScreenHandsBackToTheNormalLoopAndCountsAFailure() {
+        val store = MemoryWalkthroughStore()
+        recordOnce(store)
+        val dev = FakeDevice(ArrayDeque(listOf(screenOf("Totally", "Different", "Screen"))))
+        val r = loop(noModel, dev, store).run("search")
+        assertEquals("error", r.stopped)                 // the planner (no model here) took over
+        assertTrue(dev.actions.isEmpty())                // and nothing was tapped blind
+        assertEquals(1, store.load("search")!!.fails)
+    }
+
+    @Test fun twoFailuresRetireAWalkthrough() {
+        val store = MemoryWalkthroughStore()
+        recordOnce(store)
+        store.save("search", store.load("search")!!.copy(fails = Walkthroughs.FAIL_LIMIT))
+        val dev = twoScreens()
+        loop(noModel, dev, store).run("search")
+        assertTrue(dev.actions.isEmpty())                // not replayed any more
+    }
+
+    @Test fun replayNeverCrossesASensitiveStep() {
+        val store = MemoryWalkthroughStore()
+        val a = ReplayAct("tap", "button", "Search")
+        store.save("search", Walkthrough("search", listOf(
+            ReplayStep("Open the app", "", emptyList(), listOf(ReplayAct("launch", arg = "com.example.cab"))),
+            ReplayStep("Send it", "", listOf("button:search", "button:home"), listOf(a), boundary = true)),
+            "", listOf("button:results", "button:home")))
+        val dev = twoScreens()
+        val r = loop(noModel, dev, store).run("search")
+        assertEquals("error", r.stopped)
+        assertEquals(listOf<Action>(Action.Launch("com.example.cab")), dev.actions)   // up to, not across
+        assertEquals(0, store.load("search")!!.fails)                                // expected stop, not a failure
+    }
+
+    @Test fun aRunThatStartsSensitiveIsNeverSaved() {
+        val store = MemoryWalkthroughStore()
+        val llm = Scripted(
+            "operates" to listOf(
+                """{"subgoals":[{"description":"Pay now","success_hint":"paid","requires_confirmation":true}]}"""),
+            "Executor" to listOf("""{"action":"tap","element":"e0"}"""),
+            "Verifier" to listOf("""{"verdict":"success","confidence":0.9,"reason":"paid"}"""))
+        val r = loop(llm, twoScreens(), store, confirm = true).run("pay")
+        assertEquals("done", r.stopped)
+        assertEquals(0, store.count())
+    }
+
+    @Test fun textTheCommandDidNotContainIsNotReplayed() {
+        val screen = screenOf("Message")
+        val type = listOf<Action>(Action.Tap(540, 160), Action.TypeText("weather details", 540, 160), Action.Enter)
+        val (acts, dynamic) = Walkthroughs.toActs(type, screen, "send the weather to isaac")!!
+        assertTrue(dynamic)
+        assertEquals("type", acts[1].kind)
+        val typed = listOf<Action>(Action.TypeText("pizza", 540, 160))
+        assertFalse(Walkthroughs.toActs(typed, screen, "search pizza")!!.second)
+    }
+
+    @Test fun jsonRoundTrip() {
+        val w = Walkthrough("search", listOf(ReplayStep("Tap Search", "com.x", listOf("button:search"),
+            listOf(ReplayAct("tap", "button", "Search"), ReplayAct("wait", arg = "500")), boundary = true)),
+            "com.x", listOf("button:results"), "On it", "Done", 5L, 1)
+        assertEquals(w, Walkthrough.fromJson(JSONObject(w.toJson().toString())))
+    }
+
+    @Test fun anAmbiguousLabelIsNotGuessed() {
+        val s = screenOf("Mini", "Mini")
+        assertNull(Walkthroughs.resolve(ReplayAct("tap", "button", "Mini"), s))
+    }
+
+    // ---- templates: one saved run serves every command of the same shape ----
+
+    private fun waRun(goal: String) = Walkthrough(goal, listOf(
+        ReplayStep("Open WhatsApp", "", emptyList(), listOf(ReplayAct("launch", arg = "com.whatsapp"))),
+        ReplayStep("Search for Alan Isaac", "com.whatsapp", listOf("button:search", "button:chats"),
+            listOf(ReplayAct("tap", "button", "Search"), ReplayAct("type", "text_field", "", "Alan Isaac"),
+                ReplayAct("enter"))),
+        ReplayStep("Type the message", "com.whatsapp", listOf("text_field:", "button:alan isaac"),
+            listOf(ReplayAct("type", "text_field", "", "hi"))),
+        ReplayStep("Send it", "com.whatsapp", listOf("button:send"), listOf(ReplayAct("tap", "button", "Send")),
+            boundary = true)),
+        "com.whatsapp", listOf("button:send"))
+
+    @Test fun anotherMessageToAnotherPersonFitsTheSameTemplate() {
+        val (w, anchors) = Walkthroughs.instantiate(waRun("send hi to Alan Isaac on WhatsApp"),
+            "send Tomorrow to Abdul on WhatsApp")!!
+        assertTrue(anchors >= 4)
+        val typed = w.steps.flatMap { it.acts }.filter { it.kind == "type" }.map { it.text }
+        assertEquals(listOf("Abdul", "Tomorrow"), typed)
+        assertEquals("Search for Abdul", w.steps[1].subgoal)
+        assertTrue(w.steps[3].boundary)                      // the send step is still a stop
+    }
+
+    @Test fun aDifferentShapeIsNotATemplate() {
+        assertNull(Walkthroughs.instantiate(waRun("send hi to Alan Isaac on WhatsApp"), "open chrome"))
+        assertNull(Walkthroughs.instantiate(waRun("send hi to Alan Isaac on WhatsApp"),
+            "send hi to Alan Isaac on WhatsApp and also call him"))     // a word added: not the same
+    }
+
+    @Test fun aSlotNobodyTypedOrTappedIsRefused() {
+        // "hi" -> "bye" and the saved run typed "hello", so the new text would never be typed
+        val w = waRun("send hi to Alan Isaac on WhatsApp").let { r ->
+            r.copy(steps = r.steps.map { st -> st.copy(acts = st.acts.map {
+                if (it.text == "hi") it.copy(text = "hello") else it }) })
+        }
+        assertNull(Walkthroughs.instantiate(w, "send bye to Alan Isaac on WhatsApp"))
+    }
+
+    @Test fun findPrefersTheSameCommandThenTheClosestShape() {
+        val store = MemoryWalkthroughStore()
+        store.save("a", waRun("send hi to Alan Isaac on WhatsApp"))
+        val f = Walkthroughs.find(store, "send ok to Bob on whatsapp")!!
+        assertEquals("a", f.key)
+        assertEquals("send ok to Bob on whatsapp", f.instance.goal)
+        assertEquals(f.original, store.load("a"))                // the saved copy is not changed
+    }
+}
+
+class MultiAppTest {
+    @Test fun plannerReadsSaveAs() {
+        val llm = Scripted("operates" to listOf("""{"subgoals":[{"description":"Open Weather","success_hint":"x"},
+            {"description":"Read the forecast","success_hint":"x","save_as":"Forecast"},
+            {"description":"Type {forecast} in the message box","success_hint":"x"}]}"""))
+        val plan = Planner(llm).decompose("send the weather to Alan Shaji on WhatsApp")
+        assertEquals("forecast", plan.subgoals[1].saveAs)
+    }
+
+    @Test fun scratchpadFillsTheValueFromEarlierScreens() {
+        val llm = Scripted("copy one value" to listOf("""{"value":"Kochi 29°C, mostly clear"}"""))
+        val plan = Plan("send the weather", mutableListOf(
+            Subgoal("s0", "Read the forecast", saveAs = "forecast"),
+            Subgoal("s1", "Type {forecast} in the message box")))
+        val pad = Scratchpad(llm)
+        pad.fill(plan.subgoals[1], plan, listOf("Kochi | 29°C | Mostly clear"))
+        assertEquals("Type Kochi 29°C, mostly clear in the message box", plan.subgoals[1].description)
+        assertEquals("Kochi 29°C, mostly clear", pad.get("forecast"))
+    }
+
+    @Test fun anUnknownOrMissingValueIsNeverTypedAsABrace() {
+        val plan = Plan("g", mutableListOf(Subgoal("s0", "Type {price} here")))
+        Scratchpad(null).fill(plan.subgoals[0], plan, listOf("text"))
+        assertEquals("Type the price shown earlier here", plan.subgoals[0].description)
+    }
+
+    @Test fun switchingBackToAnAppLaunchesItDirectly() {
+        val apps = listOf(AppEntry("Chrome", "com.android.chrome"), AppEntry("WhatsApp", "com.whatsapp"))
+        assertEquals("com.android.chrome", Grounder.resolveLaunch("Switch to Chrome and search", apps)?.packageName)
+        assertEquals("com.whatsapp", Grounder.resolveLaunch("Go back to WhatsApp", apps)?.packageName)
+    }
+
+    @Test fun aStaleTypedValueBecomesAStopInsteadOfBeingTyped() {
+        val w = Walkthrough("send hi to Alan Shaji on WhatsApp", listOf(
+            ReplayStep("Search Alan Shaji", "com.whatsapp", listOf("button:search"),
+                listOf(ReplayAct("type", "text_field", "", "Alan Shaji"))),
+            ReplayStep("Type the forecast", "com.whatsapp", listOf("text_field:"),
+                listOf(ReplayAct("type", "text_field", "", "29C clear")))), "com.whatsapp", listOf("x"))
+        val (inst, _) = Walkthroughs.instantiate(w, "send hi to Allen Issac on WhatsApp")!!
+        assertEquals("Allen Issac", inst.steps[0].acts[0].text)
+        assertFalse(inst.steps[0].boundary)
+        assertTrue(inst.steps[1].boundary)                    // "29C clear" is not in the new command
+    }
+
+    @Test fun oneAppsPartReplaysInsideADifferentTask() {
+        val store = MemoryWalkthroughStore()
+        val g = Walkthroughs.segmentGoal("com.android.chrome", listOf("Tap Search"))
+        store.save(Walkthroughs.segmentKey(g), Walkthrough(g, listOf(
+            ReplayStep("Tap Search", "", listOf("button:search", "button:home"), listOf(ReplayAct("tap", "button", "Search")),
+                afterSig = listOf("button:results", "button:home"))),
+            "com.android.chrome", listOf("button:results", "button:home")))
+        val llm = Scripted("operates" to listOf(
+            """{"subgoals":[{"description":"Open Chrome","success_hint":"chrome"},{"description":"Tap Search","success_hint":"results"}]}"""))
+        val dev = FakeDevice(ArrayDeque(listOf(screenOf("Search", "Home"), screenOf("Results", "Home"))))
+        val r = AgentLoop(Planner(llm), Grounder(llm), LlmVerifier(llm), dev, object : LoopListener {},
+            walkthroughs = store).run("open chrome and look something up")
+        assertEquals("done", r.stopped)
+        assertEquals(listOf(Action.Launch("com.android.chrome"), Action.Tap(540, 160)), dev.actions)
+        assertNull(llm.calls["Executor"])                     // the Chrome part needed no model
+    }
+
+    @Test fun aFinishedRunSavesEachAppsPart() {
+        val store = MemoryWalkthroughStore()
+        val llm = Scripted(
+            "operates" to listOf("""{"subgoals":[{"description":"Open Chrome","success_hint":"chrome"},
+                {"description":"Tap Search","success_hint":"results"}]}"""),
+            "Executor" to listOf("""{"action":"tap","element":"e0"}"""),
+            "Verifier" to listOf("""{"verdict":"success","confidence":0.9,"reason":"results"}"""))
+        val dev = FakeDevice(ArrayDeque(listOf(screenOf("Search", "Home"), screenOf("Results", "Home"))))
+        val r = AgentLoop(Planner(llm), Grounder(llm), LlmVerifier(llm), dev, object : LoopListener {},
+            walkthroughs = store).run("open chrome and look something up")
+        assertEquals("done", r.stopped)
+        val seg = store.load(Walkthroughs.segmentKey(Walkthroughs.segmentGoal("com.android.chrome", listOf("Tap Search"))))
+        assertNotNull(seg)
+        assertEquals("tap", seg!!.steps.single().acts.single().kind)
+    }
+}
+
+class RateLimitTest {
+    @Test fun waitsAsLongAsTheProviderAsks() {
+        assertEquals(3200L, retryAfterMs(null, "Rate limit reached ... Please try again in 3.2s."))
+        assertEquals(850L, retryAfterMs(null, "try again in 850ms"))
+        assertEquals(7000L, retryAfterMs("7", ""))
+        assertEquals(12000L, retryAfterMs(null, "\"retryDelay\": \"12s\""))
+        assertEquals(0L, retryAfterMs(null, "nothing"))
+    }
+}

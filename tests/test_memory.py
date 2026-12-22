@@ -1,6 +1,7 @@
 """Working memory: redaction, screen fingerprints, loop detection, summary bounds."""
 
 from memory import RunMemory, fingerprint, redact_text, short_digest
+from memory.run_memory import WINDOW
 from perception.schema import (BoundingBox, ElementState, ElementType, ScreenState,
                                UIElement)
 
@@ -82,7 +83,7 @@ def test_window_and_summary_are_bounded():
     m = RunMemory("goal")
     for i in range(30):
         m.record(i, "sub", "tap " + "x" * 200, "retry")
-    assert len(m.steps) == 8
+    assert len(m.steps) == WINDOW
     assert len(m.summary(max_chars=120)) <= 120
 
 
